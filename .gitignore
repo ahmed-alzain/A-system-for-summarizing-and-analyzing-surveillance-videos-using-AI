@@ -1,0 +1,15 @@
+# Large data
+Videos/*
+results/*
+!Videos/.gitkeep
+!results/.gitkeep
+
+# YOLO models
+*.pt
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Notebooks
+.ipynb_checkpoints/

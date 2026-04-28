@@ -1,0 +1,3 @@
+# Core video processing
+numpy
+opencv-python
