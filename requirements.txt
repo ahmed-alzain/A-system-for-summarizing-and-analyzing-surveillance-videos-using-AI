@@ -1,3 +1,10 @@
-# Core video processing
+# Root development requirements
+fastapi
+uvicorn
+pydantic
+httpx
+imageio-ffmpeg
+python-multipart
 numpy
 opencv-python
+pytest

@@ -1,0 +1,163 @@
+import glob
+import json
+import re
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+
+from apps.api.ai.processing.evaluator import evaluate_summarization
+from apps.api.ai.processing.motion_detector import detect_motion, extract_segments
+from apps.api.app.config import (
+    DEFAULT_SUMMARIZATION_CONFIG,
+    RESULTS_DIR,
+    UPLOADS_DIR,
+    VIDEO_EXTENSIONS,
+)
+
+
+DEFAULT_CONFIG = DEFAULT_SUMMARIZATION_CONFIG.copy()
+
+
+def _slugify(value: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "-", value).strip("-").lower()
+    return cleaned or "video"
+
+
+def _result_urls(video_name: str, source_suffix: str) -> tuple[str, str]:
+    summary_url = f"/results/{video_name}/summary.mp4"
+    source_url = f"/uploads/{video_name}{source_suffix}"
+    return summary_url, source_url
+
+
+def find_videos(directory: str | Path) -> list[str]:
+    directory = str(directory)
+    videos: list[str] = []
+    for ext in VIDEO_EXTENSIONS:
+        pattern = str(Path(directory) / f"*{ext}")
+        videos.extend(glob.glob(pattern))
+    return sorted(set(videos))
+
+
+def _build_timeline(segments: list[dict]) -> list[dict]:
+    return [
+        {
+            "start_time": seg["start_time_expanded"],
+            "end_time": seg["end_time_expanded"],
+            "duration": round(seg["end_time_expanded"] - seg["start_time_expanded"], 2),
+        }
+        for seg in segments
+    ]
+
+
+def summarize_video(
+    video_path: str | Path,
+    output_dir: str | Path | None = None,
+    config: dict | None = None,
+    run_evaluation: bool = True,
+) -> dict:
+    config = {**DEFAULT_CONFIG, **(config or {})}
+    video_path = Path(video_path)
+    video_name = video_path.stem
+
+    if output_dir is None:
+        output_dir = RESULTS_DIR / video_name
+    else:
+        output_dir = Path(output_dir)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    result = detect_motion(
+        video_path=str(video_path),
+        min_duration_sec=config["min_duration_sec"],
+        merge_gap_sec=config["merge_gap_sec"],
+        pre_event_sec=config["pre_event_sec"],
+        post_event_sec=config["post_event_sec"],
+        min_motion_percent=config["min_motion_percent"],
+    )
+
+    output_video = output_dir / "summary.mp4"
+    if result["segments"]:
+        extract_segments(str(video_path), result["segments"], str(output_video))
+
+    timeline = _build_timeline(result.get("segments", []))
+    timeline_file = output_dir / "timeline.json"
+    with timeline_file.open("w", encoding="utf-8") as file:
+        json.dump(timeline, file, indent=2)
+
+    evaluation_file = output_dir / "evaluation.json"
+    evaluation_report = None
+    if run_evaluation and output_video.exists():
+        evaluation_report = evaluate_summarization(
+            str(video_path),
+            str(output_video),
+            str(evaluation_file),
+        )
+
+    suffix = video_path.suffix or ".mp4"
+    summary_video_url, source_video_url = _result_urls(video_name, suffix)
+
+    return {
+        "video_name": video_name,
+        "total_frames": result.get("total_frames", 0),
+        "fps": result.get("fps"),
+        "width": result.get("width"),
+        "height": result.get("height"),
+        "motion_frame_count": result.get("motion_frame_count", 0),
+        "segment_count": len(result.get("segments", [])),
+        "output_dir": str(output_dir),
+        "summary_video": str(output_video) if output_video.exists() else None,
+        "summary_video_url": summary_video_url if output_video.exists() else None,
+        "source_video_url": source_video_url if (UPLOADS_DIR / f"{video_name}{suffix}").exists() else None,
+        "timeline_file": str(timeline_file),
+        "evaluation_file": str(evaluation_file) if evaluation_report else None,
+        "segments": result.get("segments", []),
+        "timeline": timeline,
+    }
+
+
+def evaluate_video(original_path: str, summary_path: str, output_path: str | None = None) -> dict:
+    return evaluate_summarization(original_path, summary_path, output_path)
+
+
+def get_video_result(video_name: str) -> dict:
+    output_dir = RESULTS_DIR / video_name
+    timeline_file = output_dir / "timeline.json"
+    evaluation_file = output_dir / "evaluation.json"
+    summary_video = output_dir / "summary.mp4"
+
+    timeline = []
+    if timeline_file.exists():
+        timeline = json.loads(timeline_file.read_text(encoding="utf-8"))
+
+    evaluation = None
+    if evaluation_file.exists():
+        evaluation = json.loads(evaluation_file.read_text(encoding="utf-8"))
+
+    uploaded_matches = list(UPLOADS_DIR.glob(f"{video_name}.*"))
+    source_video_url = None
+    if uploaded_matches:
+        source_video_url = f"/uploads/{uploaded_matches[0].name}"
+
+    return {
+        "video_name": video_name,
+        "output_dir": str(output_dir),
+        "summary_video": str(summary_video) if summary_video.exists() else None,
+        "summary_video_url": f"/results/{video_name}/summary.mp4" if summary_video.exists() else None,
+        "source_video_url": source_video_url,
+        "timeline": timeline,
+        "evaluation": evaluation,
+    }
+
+
+def save_uploaded_video(filename: str, file_object) -> Path:
+    original_name = Path(filename).stem
+    suffix = Path(filename).suffix.lower() or ".mp4"
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    safe_name = f"{_slugify(original_name)}-{timestamp}{suffix}"
+    destination = UPLOADS_DIR / safe_name
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
+    with destination.open("wb") as buffer:
+        shutil.copyfileobj(file_object, buffer)
+
+    return destination

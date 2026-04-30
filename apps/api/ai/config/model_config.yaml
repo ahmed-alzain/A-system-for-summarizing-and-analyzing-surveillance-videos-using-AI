@@ -1,0 +1,8 @@
+default_model: motion-detection-opencv
+features:
+  summarization:
+    engine: motion_detection
+  crowd_counting:
+    engine: placeholder
+  video_search:
+    engine: placeholder
