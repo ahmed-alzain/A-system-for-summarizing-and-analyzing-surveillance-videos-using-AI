@@ -1,19 +1,16 @@
-import { Changa, Tajawal } from "next/font/google";
+import { Almarai } from "next/font/google";
 
 import "../styles/globals.css";
 import { Providers } from "./providers";
+import { NetworkBackground } from "../components/NetworkBackground";
 
-const headingFont = Changa({
-  subsets: ["arabic", "latin"],
+const primaryFont = Almarai({
+  subsets: ["arabic"],
   variable: "--font-heading",
-  weight: ["500", "700", "800"],
+  weight: ["300", "400", "700", "800"],
 });
 
-const bodyFont = Tajawal({
-  subsets: ["arabic", "latin"],
-  variable: "--font-body",
-  weight: ["400", "500", "700"],
-});
+const bodyFont = primaryFont; // Using Almarai for everything for unity
 
 export const metadata = {
   title: "منصة جامعة الشام لتحليل فيديوهات المراقبة",
@@ -28,7 +25,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl">
-      <body className={`${headingFont.variable} ${bodyFont.variable}`}>
+      <body className={`${primaryFont.variable} ${bodyFont.variable}`}>
+        <NetworkBackground />
         <Providers>{children}</Providers>
       </body>
     </html>
