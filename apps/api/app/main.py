@@ -2,8 +2,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from apps.api.app.torch_runtime import bootstrap_cuda_environment
 from apps.api.app.lifespan import app_lifespan
 from apps.api.app.config import RESULTS_DIR, UPLOADS_DIR
+
+
+bootstrap_cuda_environment()
+
 from apps.api.features.ai.router import router as ai_router
 
 

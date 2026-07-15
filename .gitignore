@@ -3,6 +3,8 @@ Videos/*
 results/*
 !Videos/.gitkeep
 !results/.gitkeep
+data/uploads/*
+!data/uploads/.gitkeep
 
 # YOLO models
 *.pt
@@ -20,5 +22,14 @@ node_modules/
 dist/
 .playwright-mcp/
 
+# Python virtual environments
+venv311/
+.venv/
+apps/web/.venv/
+
 # Notebooks
 .ipynb_checkpoints/
+
+# Pretrained models
+pretrained/
+

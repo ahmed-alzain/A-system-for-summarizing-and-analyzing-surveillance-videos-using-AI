@@ -69,3 +69,55 @@ class VideoResultResponse(BaseModel):
     source_video_url: str | None = None
     timeline: list[dict[str, Any]] = Field(default_factory=list)
     evaluation: dict[str, Any] | None = None
+
+
+# Crowd Counting Schemas
+class CrowdCountConfig(BaseModel):
+    conf_threshold: float = Field(default=0.3, gt=0, le=1)
+    nms_threshold: float = Field(default=0.45, gt=0, le=1)
+    track_threshold: float = Field(default=0.5, gt=0, le=1)
+    track_buffer: int = Field(default=30, gt=0)
+    match_threshold: float = Field(default=0.8, gt=0, le=1)
+    min_box_area: float = Field(default=10.0, ge=0)
+    device: str = Field(default="cuda:0")
+    target_gpu_name: str = Field(default="NVIDIA GeForce RTX 2050")
+    cuda_memory_fraction: float = Field(default=0.85, gt=0, le=1)
+    use_mixed_precision: bool = Field(default=True)
+
+
+class CrowdCountRequest(BaseModel):
+    video_path: str
+    output_dir: str | None = None
+    config: CrowdCountConfig | None = None
+
+
+class CrowdRecord(BaseModel):
+    frame_id: int
+    timestamp: float
+    count: int
+
+
+class CrowdCountResponse(BaseModel):
+    video_name: str
+    total_frames: int
+    max_count: int
+    avg_count: float
+    unique_objects: int
+    processing_time_sec: float
+    fps: float | None = None
+    annotated_video: str | None = None
+    annotated_video_url: str | None = None
+    source_video_url: str | None = None
+    timeline_file: str
+    crowd_records: list[CrowdRecord] = Field(default_factory=list)
+
+
+class CrowdCountResultResponse(BaseModel):
+    video_name: str
+    output_dir: str
+    max_count: int
+    avg_count: float
+    unique_objects: int
+    annotated_video_url: str | None = None
+    source_video_url: str | None = None
+    crowd_records: list[CrowdRecord] = Field(default_factory=list)

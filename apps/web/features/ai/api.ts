@@ -56,3 +56,60 @@ export const summarizeVideoUpload = {
     return response.json();
   },
 };
+
+
+// Crowd Counting Types & API calls
+export type CrowdRecord = {
+  frame_id: number;
+  timestamp: number;
+  count: number;
+};
+
+export type CrowdCountResult = {
+  video_name: string;
+  total_frames: number;
+  max_count: number;
+  avg_count: number;
+  unique_objects: number;
+  processing_time_sec: number;
+  fps?: number | null;
+  annotated_video?: string | null;
+  annotated_video_url?: string | null;
+  source_video_url?: string | null;
+  timeline_file: string;
+  crowd_records: CrowdRecord[];
+};
+
+export const crowdCountVideoUpload = {
+  endpoint: "/ai/crowd-count-upload",
+  async call(file: File): Promise<CrowdCountResult> {
+    const formData = new FormData();
+    formData.append("video", file);
+
+    const response = await fetch(`${API_BASE_URL}/ai/crowd-count-upload`, {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || "فشل رفع الفيديو أو تحليل الحشود");
+    }
+
+    return response.json();
+  },
+};
+
+export const getCrowdCountResult = {
+  endpoint: (videoName: string) => `/ai/crowd-count/results/${videoName}`,
+  async call(videoName: string): Promise<CrowdCountResult> {
+    const response = await fetch(`${API_BASE_URL}/ai/crowd-count/results/${videoName}`);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || "فشل جلب نتائج تحليل الحشود");
+    }
+
+    return response.json();
+  },
+};
