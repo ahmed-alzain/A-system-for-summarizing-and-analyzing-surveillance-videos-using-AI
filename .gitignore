@@ -1,3 +1,6 @@
+# Freebuff Desktop database (local only)
+.freebuff/
+
 # Large data
 Videos/*
 results/*
