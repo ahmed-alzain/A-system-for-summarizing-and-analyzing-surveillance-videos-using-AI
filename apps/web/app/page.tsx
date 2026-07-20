@@ -18,15 +18,16 @@ const featureCards = [
   {
     title: "البحث داخل الفيديو",
     body: "الوصول إلى المقاطع اعتمادًا على وصف نصي أو حدث مرئي بدل البحث اليدوي الطويل.",
-    meta: "ضمن المرحلة القادمة",
-    href: "/#future-work",
+    meta: "واجهة تجريبية — قيد التطوير",
+    href: "/video-search",
   },
 ];
 
 const highlights = [
-  "تقليل زمن مراجعة التسجيلات الطويلة",
-  "تجهيز بنية قابلة للتوسع للميزات القادمة",
-  "واجهة عربية واضحة مناسبة لعرض مشروع التخرج",
+  "تقليص وقت مراجعة تسجيلات المراقبة من ساعات إلى دقائق",
+  "اكتشاف تلقائي للأحداث الهامة والحركات المشبوهة",
+  "معالجة محلية بالكامل على GPU — بدون اشتراكات سحابية",
+  "قابلية للتوسع: تلخيص ← عد حشود ← بحث ذكي داخل الفيديو",
 ];
 
 export default function HomePage() {
@@ -46,13 +47,14 @@ export default function HomePage() {
             </div>
 
             <h1 className="display-title">
-              منصة ذكية حديثة لتحليل فيديوهات المراقبة واختصار وقت المراجعة
+              نظام ذكي لتلخيص وتحليل فيديوهات المراقبة بالذكاء الاصطناعي
             </h1>
 
             <p className="lead-copy">
-              صُممت هذه المنصة لتمنح فريق المراقبة أو الباحث الأكاديمي واجهة
-              عملية وواضحة تبدأ من تلخيص الفيديو، ثم تتوسع إلى عدّ الحشود والبحث
-              داخل المحتوى المرئي بمنطق أقرب إلى منتجات الذكاء الاصطناعي الحديثة.
+              يعالج النظام تسجيلات كاميرات المراقبة عبر تقنيات الرؤية الحاسوبية
+              والتعلم العميق لاستخراج المقاطع المهمة، وتحديد كثافة الحشود،
+              والبحث عن الأحداث بناءً على وصف نصي — كل ذلك محلياً على GPU
+              بدون الحاجة لخدمات سحابية.
             </p>
 
             <div className="hero-actions">
@@ -66,72 +68,73 @@ export default function HomePage() {
           </section>
 
           <aside className="hero-bento__status glass-card">
-            <div className="status-badge">AI Ready</div>
-            <h2>التدفق الحالي داخل النظام</h2>
+            <div className="status-badge">النظام قيد التشغيل</div>
+            <h2>سير عمل معالجة الفيديو</h2>
             <div className="signal-list">
               <div className="signal-item">
                 <span>01</span>
                 <div>
-                  <strong>رفع الفيديو</strong>
-                  <p>استقبال الملف وعرض معاينة مباشرة.</p>
+                  <strong>استقبال الملف</strong>
+                  <p>رفع الفيديو وعرض معاينة مباشرة قبل المعالجة.</p>
                 </div>
               </div>
               <div className="signal-item">
                 <span>02</span>
                 <div>
-                  <strong>اكتشاف الحركة</strong>
-                  <p>قراءة المقاطع المهمة واختيار اللحظات الجديرة بالاحتفاظ.</p>
+                  <strong>تحليل الحركة</strong>
+                  <p>كشف الفروق بين الإطارات باستخدام GPU لتحديد المقاطع النشطة.</p>
                 </div>
               </div>
               <div className="signal-item">
                 <span>03</span>
                 <div>
-                  <strong>إرجاع الملخص</strong>
-                  <p>عرض الفيديو الناتج والزمنيات داخل واجهة واحدة.</p>
+                  <strong>استخراج النتيجة</strong>
+                  <p>توليد الفيديو المختصر وعرض الخط الزمني للمقاطع المستخرجة.</p>
                 </div>
               </div>
             </div>
           </aside>
 
           <article className="hero-bento__metric glass-card">
-            <span className="metric-label">الحالة الحالية</span>
-            <strong>واجهة التلخيص مكتملة</strong>
-            <p>الواجهة الأساسية صارت جاهزة لتجربة حقيقية وليس مجرد mockup.</p>
+            <span className="metric-label">مكونات النظام</span>
+            <strong>تلخيص + عد حشود + بحث</strong>
+            <p>ثلاث وحدات تشغيلية متكاملة: تلخيص ذكي، عدّ آني للحشود، وبحث وصفي في محتوى الفيديو.</p>
           </article>
 
           <article className="hero-bento__metric glass-card">
-            <span className="metric-label">التقنيات</span>
-            <strong>Next.js + FastAPI</strong>
-            <p>هيكلية حديثة تسهّل التطوير والعرض الأكاديمي والتوسع المستقبلي.</p>
+            <span className="metric-label">التقنيات الأساسية</span>
+            <strong>YOLOX + ByteTrack + CUDA 13</strong>
+            <p>كشف وتتبع الأشخاص عبر GPU محلي (NVIDIA CUDA 13) دون الحاجة لاتصال بالإنترنت أو خدمات سحابية.</p>
           </article>
         </div>
       </section>
 
       <section id="about-project" className="content-section">
         <div className="section-heading">
-          <p className="section-kicker">عن المشروع</p>
-          <h2>واجهة أكثر وضوحًا، ومشكلة حقيقية نحلّها بطريقة ذكية</h2>
+          <p className="section-kicker">حول النظام</p>
+          <h2>حل متكامل لتحليل كاميرات المراقبة بتقنيات الذكاء الاصطناعي</h2>
         </div>
 
         <div className="overview-grid">
           <article className="overview-panel glass-card">
-            <h3>الفكرة</h3>
+            <h3>المشكلة</h3>
             <p>
-              بدل مشاهدة ساعات كاملة من تسجيلات المراقبة، يقوم النظام بتحليل
-              الحركة وتوليد نسخة مركّزة على المقاطع ذات الأهمية.
+              ساعات طويلة من تسجيلات المراقبة لا يملك المشرفون الوقت الكافي
+              لمراجعتها بالكامل. الأحداث الهامة تضيع بين ساعات من اللقطات الخالية من الحركة.
             </p>
           </article>
 
           <article className="overview-panel glass-card">
-            <h3>القيمة</h3>
+            <h3>الحل</h3>
             <p>
-              تقليل الوقت، تسهيل الوصول إلى الأحداث، وتهيئة الأرضية لطبقات تحليل
-              إضافية مثل عدّ الحشود والبحث الذكي.
+              نظام يستخدم الرؤية الحاسوبية والتعلم العميق لتحليل الفيديو آنياً،
+              استخراج المقاطع النشطة، عدّ الحشود، والسماح بالبحث عن الأحداث
+              باستخدام وصف نصي بسيط.
             </p>
           </article>
 
           <article className="overview-panel glass-card overview-panel--list">
-            <h3>لماذا هذا التصميم أفضل؟</h3>
+            <h3>مميزات النظام</h3>
             <ul>
               {highlights.map((item) => (
                 <li key={item}>{item}</li>
@@ -143,8 +146,8 @@ export default function HomePage() {
 
       <section className="content-section">
         <div className="section-heading">
-          <p className="section-kicker">واجهات المنصة</p>
-          <h2>مقسمة بوضوح حتى يفهم الزائر أين يبدأ وما الذي يأتي لاحقًا</h2>
+          <p className="section-kicker">الوحدات التشغيلية</p>
+          <h2>ثلاث واجهات متكاملة تغطي دورة حياة تحليل فيديوهات المراقبة</h2>
         </div>
 
         <div className="feature-grid-modern">
@@ -155,7 +158,7 @@ export default function HomePage() {
               <p>{card.body}</p>
               <div className="feature-footer">
                 <span>{card.meta}</span>
-                <Link href={card.href}>فتح</Link>
+                <Link href={card.href}>الدخول إلى الواجهة</Link>
               </div>
             </article>
           ))}
@@ -164,8 +167,8 @@ export default function HomePage() {
 
       <section id="future-work" className="content-section content-section--compact">
         <div className="future-banner glass-card glass-card--inverse">
-          <p className="section-kicker">التالي في خارطة الطريق</p>
-          <h2>بعد تثبيت واجهة التلخيص سنبني واجهتَي عدّ الحشود والبحث داخل الفيديو بنفس المستوى.</h2>
+          <p className="section-kicker">التطوير المستقبلي</p>
+          <h2>نعمل على إضافة البحث الدلالي المتقدم باستخدام نماذج الرؤية واللغة (VLM) لفهم أعمق لمحتوى الفيديو وتصنيف الأحداث تلقائياً.</h2>
         </div>
       </section>
     </main>

@@ -219,7 +219,7 @@ export function CrowdCountingStudio() {
             fontSize: "0.95rem"
           }}
         >
-          عدّ حشود لفيديو مسجل (Recorded Video)
+          تسجيل فيديو للتحليل
         </button>
         <button
           type="button"
@@ -239,7 +239,7 @@ export function CrowdCountingStudio() {
             fontSize: "0.95rem"
           }}
         >
-          بث كاميرا مباشر (Live Camera / RTSP)
+          بث كاميرا مباشر
         </button>
       </div>
 
@@ -249,11 +249,11 @@ export function CrowdCountingStudio() {
             <div className="studio-block">
               <div className="studio-block__head">
                 <div>
-                  <p className="section-kicker">Input Video</p>
+                  <p className="section-kicker">رفع الفيديو</p>
                   <h2>ارفع الفيديو لحساب الحشود وتتبع الأشخاص</h2>
                 </div>
                 <span className="status-badge">
-                  {loading ? "Processing" : "Ready"}
+                  {loading ? "جارٍ المعالجة" : "جاهز"}
                 </span>
               </div>
 
@@ -298,11 +298,11 @@ export function CrowdCountingStudio() {
             <div className="studio-block">
               <div className="studio-block__head">
                 <div>
-                  <p className="section-kicker">Live Stream Control</p>
+                  <p className="section-kicker">تحكم البث المباشر</p>
                   <h2>تغذية كاميرا الويب أو كاميرا مراقبة IP</h2>
                 </div>
                 <span className="status-badge" style={{ backgroundColor: isLiveStreaming ? "#ff007f" : "#222" }}>
-                  {isLiveStreaming ? "Streaming" : "Ready"}
+                  {isLiveStreaming ? "بث حي" : "متوقف"}
                 </span>
               </div>
 
@@ -356,7 +356,7 @@ export function CrowdCountingStudio() {
           <div className="studio-block">
             <div className="studio-block__head">
               <div>
-                <p className="section-kicker">Algorithm Flow</p>
+                <p className="section-kicker">خطوات الخوارزمية</p>
                 <h2>خطوات معالجة عد الحشود</h2>
               </div>
             </div>
@@ -385,7 +385,7 @@ export function CrowdCountingStudio() {
                 <article className="video-stage">
                   <div className="video-stage__head">
                     <div>
-                      <p className="section-kicker">Original</p>
+                      <p className="section-kicker">الأصلي</p>
                       <h3>الفيديو الأصلي للمراقبة</h3>
                     </div>
                     <span className="video-meta">
@@ -420,7 +420,7 @@ export function CrowdCountingStudio() {
                 <article className="video-stage">
                   <div className="video-stage__head">
                     <div>
-                      <p className="section-kicker">Tracked & Counted</p>
+                      <p className="section-kicker">معالج + متتبع</p>
                       <h3>الفيديو المعالج وتتبع الحشود</h3>
                     </div>
                     <span className="video-meta">
@@ -501,7 +501,7 @@ export function CrowdCountingStudio() {
                 <div className="studio-block">
                   <div className="timeline-head">
                     <div>
-                      <p className="section-kicker">Density Curve</p>
+                      <p className="section-kicker">منحنى الكثافة</p>
                       <h2>منحنى التغير الزمني لكثافة الحشود</h2>
                     </div>
                   </div>
@@ -514,8 +514,8 @@ export function CrowdCountingStudio() {
               <article className="video-stage" style={{ width: "100%" }}>
                 <div className="video-stage__head">
                   <div>
-                    <p className="section-kicker">Live Stream Feed</p>
-                    <h3>بث الكاميرا المحلل مباشرة (RTSP/Webcam)</h3>
+                    <p className="section-kicker">البث الحي</p>
+                    <h3>بث الكاميرا المحلل مباشرة</h3>
                   </div>
                   <span className="status-badge" style={{ backgroundColor: isLiveStreaming ? "#ff007f" : "#222", padding: "4px 8px" }}>
                     {isLiveStreaming ? "بث حي نشط" : "متوقف"}
@@ -550,7 +550,7 @@ export function CrowdCountingStudio() {
           <div className="studio-block">
             <div className="timeline-head">
               <div>
-                <p className="section-kicker">Metrics & Info</p>
+                <p className="section-kicker">معلومات وإحصائيات</p>
                 <h2>معلومات وتوقيت معالجة الفيديو</h2>
               </div>
             </div>

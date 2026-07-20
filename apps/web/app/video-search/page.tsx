@@ -1,0 +1,45 @@
+import Link from "next/link";
+
+import { SiteHeader } from "@/components/SiteHeader";
+import { VideoSearchStudio } from "@/features/ai/components/VideoSearchStudio";
+
+export default function VideoSearchPage() {
+  return (
+    <main className="ai-page">
+      <div className="ai-page__glow ai-page__glow--one" />
+      <div className="ai-page__glow ai-page__glow--two" />
+
+      <section className="hero-shell hero-shell--inner">
+        <SiteHeader />
+
+        <div className="studio-hero glass-card" style={{ borderLeft: "3px solid #c792ea" }}>
+          <div className="studio-hero__copy">
+            <span className="eyebrow-pill" style={{ backgroundColor: "#c792ea", color: "#0a0a1a" }}>
+              Video Search Studio
+            </span>
+            <h1 className="display-title display-title--small">
+              ابحث داخل مقاطع الفيديو باستخدام الذكاء الاصطناعي
+            </h1>
+            <p className="lead-copy">
+              بدلاً من مشاهدة ساعات من التسجيلات، اكتب وصفاً للحدث الذي تبحث عنه ودع
+              النظام يحدد المقطع المناسب تلقائياً في ثوانٍ.
+            </p>
+          </div>
+
+          <div className="studio-hero__meta">
+            <div className="meta-chip">بحث دلالي بالوصف النصي</div>
+            <div className="meta-chip">فلترة بالتصنيفات</div>
+            <div className="meta-chip">معاينة فورية للنتائج</div>
+            <Link href="/" className="secondary-cta">
+              العودة للرئيسية
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="content-section content-section--studio">
+        <VideoSearchStudio />
+      </section>
+    </main>
+  );
+}

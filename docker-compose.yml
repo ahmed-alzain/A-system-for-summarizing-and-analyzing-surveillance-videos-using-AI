@@ -1,10 +1,63 @@
 version: "3.9"
 
 services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   api:
     build:
       context: .
       dockerfile: docker/api.Dockerfile
-    command: uvicorn apps.api.app.main:app --host 0.0.0.0 --port 8000
+    command: uvicorn apps.api.app.main:app --host 0.0.0.0 --port 8000 --reload
     ports:
       - "8000:8000"
+    volumes:
+      - .:/app
+      - /app/apps/api/yolox/layers/csrc  # Exclude CUDA extension rebuild
+    environment:
+      - SURVEILLANCE_API_KEY=${SURVEILLANCE_API_KEY:-}
+      - SURVEILLANCE_RATE_LIMIT_ENABLED=true
+      - SURVEILLANCE_RATE_LIMIT=30/minute
+      - SURVEILLANCE_MAX_UPLOAD_MB=500
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    command: celery -A apps.api.workers.celery_app worker --loglevel=info --concurrency=1
+    volumes:
+      - .:/app
+    environment:
+      - SURVEILLANCE_API_KEY=${SURVEILLANCE_API_KEY:-}
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      - redis
+      - api
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  redis_data:

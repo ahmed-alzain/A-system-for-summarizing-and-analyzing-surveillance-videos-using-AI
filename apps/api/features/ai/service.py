@@ -10,13 +10,16 @@ from apps.api.app.torch_runtime import bootstrap_cuda_environment
 bootstrap_cuda_environment()
 
 import torch
+from fastapi import HTTPException
 from loguru import logger
 
 from apps.api.ai.processing.evaluator import evaluate_summarization
-from apps.api.ai.processing.motion_detector import detect_motion, extract_segments
+from apps.api.ai.processing.gpu_motion_detector import gpu_detect_motion as detect_motion
+from apps.api.ai.processing.motion_detector import extract_segments
 from apps.api.ai.processing.crowd_counter import count_crowd_in_video
 from apps.api.app.config import (
     DEFAULT_SUMMARIZATION_CONFIG,
+    MAX_UPLOAD_SIZE_BYTES,
     RESULTS_DIR,
     UPLOADS_DIR,
     VIDEO_EXTENSIONS,
@@ -165,8 +168,24 @@ def save_uploaded_video(filename: str, file_object) -> Path:
     destination = UPLOADS_DIR / safe_name
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
+    # Stream the uploaded file with a byte counter to enforce the max upload size
+    _CHUNK_SIZE = 64 * 1024  # 64 KB
+    bytes_written = 0
     with destination.open("wb") as buffer:
-        shutil.copyfileobj(file_object, buffer)
+        while True:
+            chunk = file_object.read(_CHUNK_SIZE)
+            if not chunk:
+                break
+            bytes_written += len(chunk)
+            if bytes_written > MAX_UPLOAD_SIZE_BYTES:
+                # Remove the partial file and raise
+                destination.unlink(missing_ok=True)
+                max_mb = MAX_UPLOAD_SIZE_BYTES / (1024 * 1024)
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"Upload exceeds maximum allowed size of {max_mb:.0f} MB.",
+                )
+            buffer.write(chunk)
 
     return destination
 

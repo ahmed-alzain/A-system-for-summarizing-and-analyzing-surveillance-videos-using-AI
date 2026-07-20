@@ -67,11 +67,11 @@ export function SummarizationStudio() {
         <div className="studio-block">
           <div className="studio-block__head">
             <div>
-              <p className="section-kicker">Upload</p>
+              <p className="section-kicker">رفع الملف</p>
               <h2>أدخل الفيديو الذي تريد تلخيصه</h2>
             </div>
             <span className="status-badge">
-              {loading ? "Processing" : "Ready"}
+              {loading ? "جارٍ المعالجة" : "جاهز"}
             </span>
           </div>
 
@@ -116,7 +116,7 @@ export function SummarizationStudio() {
         <div className="studio-block">
           <div className="studio-block__head">
             <div>
-              <p className="section-kicker">Flow</p>
+              <p className="section-kicker">خطوات المعالجة</p>
               <h2>ما الذي يفعله النظام حاليًا؟</h2>
             </div>
           </div>
@@ -143,7 +143,7 @@ export function SummarizationStudio() {
           <article className="video-stage">
             <div className="video-stage__head">
               <div>
-                <p className="section-kicker">Source</p>
+                <p className="section-kicker">المصدر</p>
                 <h3>الفيديو الأصلي</h3>
               </div>
               <span className="video-meta">
@@ -179,7 +179,7 @@ export function SummarizationStudio() {
           <article className="video-stage">
             <div className="video-stage__head">
               <div>
-                <p className="section-kicker">Summary</p>
+                <p className="section-kicker">الملخص</p>
                 <h3>الفيديو الملخّص</h3>
               </div>
               <span className="video-meta">
@@ -260,7 +260,7 @@ export function SummarizationStudio() {
         <div className="studio-block">
           <div className="timeline-head">
             <div>
-              <p className="section-kicker">Timeline</p>
+              <p className="section-kicker">الخط الزمني</p>
               <h2>المقاطع المستخرجة من الفيديو</h2>
             </div>
             {result?.timeline?.length ? (

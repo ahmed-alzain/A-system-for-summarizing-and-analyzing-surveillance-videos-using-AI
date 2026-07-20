@@ -57,8 +57,9 @@ A-system-for-summarizing-and-analyzing-surveillance-videos-using-AI/
 
 قبل التشغيل، تأكد من تثبيت الأدوات التالية على نظامك:
 * **بايثون** (Python 3.10 أو أحدث)
-  * ملاحظة: بيئتك الحالية تستخدم Python 3.13، لكن تشغيل PyTorch مع CUDA على ويندوز يكون غالبًا أسهل وأكثر استقرارًا على Python 3.10 أو 3.11.
-* **نود جي إس** (Node.js 18 أو أحدث)
+* **NVIDIA CUDA 13.0** — تم التطوير والاختبار على [CUDA 13.0.0](https://developer.nvidia.com/cuda-downloads)
+* **بطاقة رسوميات NVIDIA** (مثل RTX 2050 وما يعادلها) لتسريع معالجة الذكاء الاصطناعي
+* **نود جي إس** (Node.js 18 أو أحدث) — للواجهة الأمامية
 * **برنامج FFmpeg** مضاف إلى مسار النظام (PATH) لتجميع وضغط مقاطع الفيديو للويب.
 
 ### تحميل الأوزان مسبقة التدريب (AI Model Weights)
@@ -88,13 +89,15 @@ A-system-for-summarizing-and-analyzing-surveillance-videos-using-AI/
    ```bash
    pip install -r requirements.txt
    ```
-   إذا أردت GPU، يُنصح على Windows باستخدام Python 3.11 ثم تثبيت PyTorch بنسخة CUDA داخل نفس الـ venv بدل نسخة CPU:
+
+   > **ملاحظة:** ملف `requirements.txt` يتضمن PyTorch 2.9.0 مع CUDA 13.0 عبر `--extra-index-url`. إذا واجهتك مشكلة، ثبته يدوياً:
+   > ```bash
+   > pip install torch==2.9.0 torchvision==0.24.0 torchaudio==2.9.0 --index-url https://download.pytorch.org/whl/cu130
+   > ```
+
+   ثم تأكد من تفعيل GPU:
    ```bash
-   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
-   ```
-   ثم تأكد من التفعيل:
-   ```bash
-   python -c "import torch; print(torch.cuda.is_available()); print(torch.version.cuda)"
+   python -c "import torch; print(f'PyTorch {torch.__version__}'); print(f'CUDA: {torch.cuda.is_available()}'); print(f'GPU: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else "N/A"}')"
    ```
 5. شغّل خادم FastAPI الرئيسي:
    ```bash

@@ -2,7 +2,9 @@ import Link from "next/link";
 
 const navigation = [
   { href: "/", label: "الرئيسية" },
-  { href: "/summarization", label: "التلخيص" },
+  { href: "/summarization", label: "تلخيص الفيديو" },
+  { href: "/crowd-counting", label: "عد الحشود" },
+  { href: "/video-search", label: "البحث في الفيديو" },
   { href: "/#about-project", label: "عن المشروع" },
 ];
 
@@ -17,7 +19,7 @@ export function SiteHeader() {
         />
         <div>
           <strong>جامعة الشام العالمية</strong>
-          <span>Surveillance AI Platform</span>
+          <span>منصة تحليل فيديوهات المراقبة بالذكاء الاصطناعي</span>
         </div>
       </div>
 

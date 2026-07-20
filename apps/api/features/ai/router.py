@@ -1,9 +1,14 @@
+from __future__ import annotations
+
 import traceback
+from typing import Any
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from loguru import logger
 from fastapi.responses import StreamingResponse
+
 from apps.api.ai.processing.crowd_counter import stream_live_crowd_count, stop_live_crowd_count
+from apps.api.app.file_validation import validate_video_upload, validate_video_path
 
 from .schema import (
     EvaluateVideoRequest,
@@ -30,24 +35,34 @@ router = APIRouter()
 
 @router.post("/summarize", response_model=SummarizeVideoResponse)
 def summarize(request: SummarizeVideoRequest) -> SummarizeVideoResponse:
+    """Summarize a video by detecting motion events and extracting key segments."""
     try:
+        validate_video_path(request.video_path)
         result = summarize_video(
             video_path=request.video_path,
             output_dir=request.output_dir,
             config=request.config.model_dump() if request.config else None,
         )
         return SummarizeVideoResponse(**result)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.exception("Summarization failed for {}", request.video_path)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/summarize-upload", response_model=SummarizeVideoResponse)
 def summarize_upload(video: UploadFile = File(...)) -> SummarizeVideoResponse:
+    """Upload a video file and summarize it in one request."""
     try:
+        validate_video_upload(video)
         stored_path = save_uploaded_video(video.filename or "uploaded-video.mp4", video.file)
         result = summarize_video(video_path=stored_path)
         return SummarizeVideoResponse(**result)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.exception("Summarize-upload failed")
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:
         video.file.close()
@@ -55,44 +70,103 @@ def summarize_upload(video: UploadFile = File(...)) -> SummarizeVideoResponse:
 
 @router.post("/evaluate", response_model=EvaluationResponse)
 def evaluate(request: EvaluateVideoRequest) -> EvaluationResponse:
-    result = evaluate_video(
-        original_path=request.original_path,
-        summary_path=request.summary_path,
-        output_path=request.output_path,
-    )
-    if result.get("error"):
-        raise HTTPException(status_code=400, detail=result["error"])
-    return EvaluationResponse(**result)
+    """Evaluate the quality of a video summary against the original."""
+    try:
+        validate_video_path(request.original_path)
+        validate_video_path(request.summary_path)
+        result = evaluate_video(
+            original_path=request.original_path,
+            summary_path=request.summary_path,
+            output_path=request.output_path,
+        )
+        if result.get("error"):
+            raise HTTPException(status_code=400, detail=result["error"])
+        return EvaluationResponse(**result)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Evaluation failed")
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/results/{video_name}", response_model=VideoResultResponse)
 def get_result(video_name: str) -> VideoResultResponse:
+    """Retrieve previously computed summarization results for a video."""
     result = get_video_result(video_name)
     if not result["timeline"] and not result["summary_video"] and not result["evaluation"]:
         raise HTTPException(status_code=404, detail="Video result not found")
     return VideoResultResponse(**result)
 
 
-# Crowd Counting Endpoints
+# ── Async Processing Endpoints (in-memory, no Docker/Redis needed) ──
+
+@router.post("/summarize/async")
+def summarize_async(request: SummarizeVideoRequest) -> dict[str, Any]:
+    """Submit a summarization job to the background task queue (in-memory).
+
+    Returns a task_id that can be polled via GET /ai/tasks/{task_id}
+    """
+    try:
+        validate_video_path(request.video_path)
+        from apps.api.workers.local_task_manager import submit_task
+        from apps.api.features.ai.service import summarize_video
+
+        task_id = submit_task(
+            summarize_video,
+            video_path=request.video_path,
+            output_dir=request.output_dir,
+            config=request.config.model_dump() if request.config else None,
+        )
+        return {
+            "task_id": task_id,
+            "status": "submitted",
+            "detail": "Task submitted to background thread. Poll GET /ai/tasks/{task_id} for status.",
+        }
+    except Exception as exc:
+        logger.exception("Failed to submit async summarization")
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/tasks/{task_id}")
+def get_task_status(task_id: str) -> dict[str, Any]:
+    """Poll the status of an async task (submitted via /summarize/async or /crowd-count/async)."""
+    try:
+        from apps.api.workers.local_task_manager import get_task_status as _get_status
+        return _get_status(task_id)
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=f"Task {task_id} not found: {exc}") from exc
+
+
+# ── Crowd Counting Endpoints ──
+
 @router.post("/crowd-count", response_model=CrowdCountResponse)
 def crowd_count(request: CrowdCountRequest) -> CrowdCountResponse:
+    """Run crowd counting on a video file specified by path."""
     try:
+        validate_video_path(request.video_path)
         result = crowd_count_video(
             video_path=request.video_path,
             output_dir=request.output_dir,
             config=request.config.model_dump() if request.config else None,
         )
         return CrowdCountResponse(**result)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.exception("Crowd count failed for {}", request.video_path)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/crowd-count-upload", response_model=CrowdCountResponse)
 def crowd_count_upload(video: UploadFile = File(...)) -> CrowdCountResponse:
+    """Upload a video file and run crowd counting in one request."""
     try:
+        validate_video_upload(video)
         stored_path = save_uploaded_video(video.filename or "uploaded-video.mp4", video.file)
         result = crowd_count_video(video_path=stored_path)
         return CrowdCountResponse(**result)
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.exception("Crowd count upload failed")
         traceback.print_exc()
@@ -101,8 +175,36 @@ def crowd_count_upload(video: UploadFile = File(...)) -> CrowdCountResponse:
         video.file.close()
 
 
+@router.post("/crowd-count/async")
+def crowd_count_async(request: CrowdCountRequest) -> dict[str, Any]:
+    """Submit a crowd counting job to the background task queue (in-memory).
+
+    Returns a task_id that can be polled via GET /ai/tasks/{task_id}
+    """
+    try:
+        validate_video_path(request.video_path)
+        from apps.api.workers.local_task_manager import submit_task
+        from apps.api.features.ai.service import crowd_count_video
+
+        task_id = submit_task(
+            crowd_count_video,
+            video_path=request.video_path,
+            output_dir=request.output_dir,
+            config=request.config.model_dump() if request.config else None,
+        )
+        return {
+            "task_id": task_id,
+            "status": "submitted",
+            "detail": "Task submitted to background thread. Poll GET /ai/tasks/{task_id} for status.",
+        }
+    except Exception as exc:
+        logger.exception("Failed to submit async crowd count")
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/crowd-count/results/{video_name}", response_model=CrowdCountResultResponse)
 def get_crowd_result(video_name: str) -> CrowdCountResultResponse:
+    """Retrieve previously computed crowd counting results for a video."""
     result = get_crowd_count_result(video_name)
     if not result["crowd_records"] and not result["annotated_video_url"]:
         raise HTTPException(status_code=404, detail="Crowd counting result not found")

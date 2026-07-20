@@ -1,2 +1,67 @@
 version: 1
 disable_existing_loggers: false
+
+formatters:
+  standard:
+    format: "[%(asctime)s] %(levelname)-8s | %(name)s:%(funcName)s:%(lineno)d — %(message)s"
+    datefmt: "%Y-%m-%d %H:%M:%S"
+  json:
+    format: '{"timestamp":"%(asctime)s","level":"%(levelname)s","logger":"%(name)s","function":"%(funcName)s","line":%(lineno)d,"message":"%(message)s"}'
+    datefmt: "%Y-%m-%dT%H:%M:%S"
+  detailed:
+    format: "%(asctime)s | %(levelname)-8s | %(process)d | %(name)s.%(funcName)s:%(lineno)d — %(message)s"
+    datefmt: "%Y-%m-%d %H:%M:%S %z"
+
+handlers:
+  console:
+    class: logging.StreamHandler
+    level: INFO
+    formatter: standard
+    stream: ext://sys.stdout
+
+  console_debug:
+    class: logging.StreamHandler
+    level: DEBUG
+    formatter: detailed
+    stream: ext://sys.stdout
+
+  file_rotation:
+    class: logging.handlers.RotatingFileHandler
+    level: INFO
+    formatter: detailed
+    filename: logs/surveillance-api.log
+    maxBytes: 10_485_760  # 10 MB
+    backupCount: 5
+
+  error_file:
+    class: logging.handlers.RotatingFileHandler
+    level: ERROR
+    formatter: detailed
+    filename: logs/surveillance-api-error.log
+    maxBytes: 10_485_760
+    backupCount: 3
+
+loggers:
+  uvicorn:
+    level: INFO
+    handlers: [console]
+    propagate: false
+
+  uvicorn.error:
+    level: INFO
+    handlers: [console]
+    propagate: false
+
+  uvicorn.access:
+    level: INFO
+    handlers: [console]
+    propagate: false
+
+  apps.api:
+    level: DEBUG
+    handlers: [console, file_rotation, error_file]
+    propagate: false
+
+root:
+  level: INFO
+  handlers: [console]
