@@ -75,22 +75,27 @@ class InferenceEngine:
 
     @staticmethod
     def _motion_detection_handler(payload: dict[str, Any]) -> dict[str, Any]:
-        """Run motion detection on a video file."""
-        from apps.api.ai.processing.motion_detector import detect_motion_improved
+        """Run motion detection on a video file using the SignificantMotionDetector."""
+        from apps.api.features.ai.service import summarize_video
 
         video_path = payload.get("video_path", "")
         if not video_path or not Path(video_path).exists():
             raise FileNotFoundError(f"Video not found: {video_path}")
 
         config = payload.get("config", {})
-        return detect_motion_improved(
+        result = summarize_video(
             video_path=video_path,
-            min_duration_sec=config.get("min_duration_sec", 2.0),
-            merge_gap_sec=config.get("merge_gap_sec", 5.0),
-            pre_event_sec=config.get("pre_event_sec", 2.0),
-            post_event_sec=config.get("post_event_sec", 4.0),
-            min_motion_percent=config.get("min_motion_percent", 0.05),
+            config=config,
+            run_evaluation=False,
         )
+        return {
+            "segments": result.get("segments", []),
+            "total_frames": result.get("total_frames", 0),
+            "fps": result.get("fps"),
+            "motion_frame_count": result.get("motion_frame_count", 0),
+            "segment_count": result.get("segment_count", 0),
+            "summary_video": result.get("summary_video"),
+        }
 
     @staticmethod
     def _crowd_counting_handler(payload: dict[str, Any]) -> dict[str, Any]:
@@ -118,9 +123,9 @@ class InferenceEngine:
     @staticmethod
     def _evaluation_handler(payload: dict[str, Any]) -> dict[str, Any]:
         """Run summarization evaluation."""
-        from apps.api.ai.processing.evaluator import evaluate_summarization
+        from apps.api.features.ai.service import evaluate_video
 
-        return evaluate_summarization(
+        return evaluate_video(
             original_path=payload.get("original_path", ""),
             summary_path=payload.get("summary_path", ""),
             output_path=payload.get("output_path"),

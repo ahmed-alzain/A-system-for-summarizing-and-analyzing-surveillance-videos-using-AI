@@ -25,40 +25,103 @@ export type SummarizeVideoResult = {
   timeline: SummarizationTimelineSegment[];
 };
 
+export type TaskStatusResponse = {
+  task_id: string;
+  status: string;
+  progress: number;
+  stage: string;
+  ready: boolean;
+  result?: SummarizeVideoResult;
+  error?: string;
+};
+
 export function toAbsoluteMediaUrl(path?: string | null) {
-  if (!path) {
-    return null;
-  }
-
-  if (path.startsWith("http://") || path.startsWith("https://")) {
-    return path;
-  }
-
+  if (!path) return null;
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
   return `${API_BASE_URL}${path}`;
 }
 
+/** Submit a file for async summarization and get a task_id to poll. */
+export async function submitSummarizeAsync(
+  file: File,
+  useGpu?: boolean,
+): Promise<string> {
+  const formData = new FormData();
+  formData.append("video", file);
+  formData.append("config", JSON.stringify({ use_gpu: !!useGpu }));
+
+  const response = await fetch(
+    `${API_BASE_URL}/ai/summarize-upload/async`,
+    { method: "POST", body: formData },
+  );
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || "فشل رفع الفيديو");
+  }
+  const data = await response.json();
+  return data.task_id as string;
+}
+
+/** Poll a task until it finishes, calling onProgress each cycle. */
+export async function pollTaskStatus(
+  taskId: string,
+  onProgress: (percent: number, stage: string) => void,
+  signal?: AbortSignal,
+): Promise<SummarizeVideoResult> {
+  while (true) {
+    if (signal?.aborted) throw new Error("تم إلغاء الطلب");
+
+    const res = await fetch(`${API_BASE_URL}/ai/tasks/${taskId}`);
+    if (!res.ok) throw new Error(`فشل في جلب حالة المهمة: ${res.statusText}`);
+
+    const data: TaskStatusResponse = await res.json();
+    const progressPct = data.progress ?? 0;
+    onProgress(progressPct, data.stage ?? "processing");
+
+    if (data.ready) {
+      if (data.status === "SUCCESS" && data.result) {
+        return data.result;
+      } else {
+        throw new Error(data.error || "فشلت المهمة");
+      }
+    }
+
+    // ── Adaptive polling ──
+    // Poll faster at the start to show quick updates, slower near the end
+    // since the final extraction can take time.
+    let pollInterval: number;
+    if (progressPct < 30) {
+      pollInterval = 500;   // Fast at start
+    } else if (progressPct < 70) {
+      pollInterval = 800;   // Medium
+    } else {
+      pollInterval = 1200;  // Slower near completion
+    }
+
+    await new Promise((r) => setTimeout(r, pollInterval));
+  }
+}
+
+/** Legacy sync upload (still works for simple cases). */
 export const summarizeVideoUpload = {
   endpoint: "/ai/summarize-upload",
   async call(file: File): Promise<SummarizeVideoResult> {
     const formData = new FormData();
     formData.append("video", file);
-
     const response = await fetch(`${API_BASE_URL}/ai/summarize-upload`, {
       method: "POST",
       body: formData,
     });
-
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(errorText || "فشل رفع الفيديو أو تلخيصه");
     }
-
     return response.json();
   },
 };
 
+// ── Crowd Counting ──
 
-// Crowd Counting Types & API calls
 export type CrowdRecord = {
   frame_id: number;
   timestamp: number;
@@ -85,17 +148,14 @@ export const crowdCountVideoUpload = {
   async call(file: File): Promise<CrowdCountResult> {
     const formData = new FormData();
     formData.append("video", file);
-
     const response = await fetch(`${API_BASE_URL}/ai/crowd-count-upload`, {
       method: "POST",
       body: formData,
     });
-
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(errorText || "فشل رفع الفيديو أو تحليل الحشود");
     }
-
     return response.json();
   },
 };
@@ -104,12 +164,10 @@ export const getCrowdCountResult = {
   endpoint: (videoName: string) => `/ai/crowd-count/results/${videoName}`,
   async call(videoName: string): Promise<CrowdCountResult> {
     const response = await fetch(`${API_BASE_URL}/ai/crowd-count/results/${videoName}`);
-
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(errorText || "فشل جلب نتائج تحليل الحشود");
     }
-
     return response.json();
   },
 };

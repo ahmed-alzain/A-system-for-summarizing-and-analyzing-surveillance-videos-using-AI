@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
-import { toAbsoluteMediaUrl } from "../api";
-import { useSummarizeUpload } from "../hooks";
+import { submitSummarizeAsync, pollTaskStatus, toAbsoluteMediaUrl } from "../api";
+import type { SummarizeVideoResult } from "../api";
 
 const steps = [
   {
@@ -24,7 +24,19 @@ export function SummarizationStudio() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string | null>(null);
   const [summaryPlaybackError, setSummaryPlaybackError] = useState<string | null>(null);
-  const { run, loading, error, result } = useSummarizeUpload();
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<SummarizeVideoResult | null>(null);
+
+  // Progress state
+  const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState("");
+
+  // GPU toggle
+  const [useGpu, setUseGpu] = useState(false);
+
+  const abortRef = useRef<AbortController | null>(null);
 
   const summaryVideoUrl = useMemo(
     () => toAbsoluteMediaUrl(result?.summary_video_url),
@@ -32,17 +44,22 @@ export function SummarizationStudio() {
   );
 
   const sourceVideoUrl = useMemo(() => {
-    if (sourcePreviewUrl) {
-      return sourcePreviewUrl;
-    }
-
+    if (sourcePreviewUrl) return sourcePreviewUrl;
     return toAbsoluteMediaUrl(result?.source_video_url);
   }, [result?.source_video_url, sourcePreviewUrl]);
+
+  const onProgress = useCallback((pct: number, stg: string) => {
+    setProgress(pct);
+    setStage(stg);
+  }, []);
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     setSelectedFile(file);
     setSummaryPlaybackError(null);
+    setResult(null);
+    setProgress(0);
+    setStage("");
 
     if (file) {
       setSourcePreviewUrl(URL.createObjectURL(file));
@@ -53,12 +70,39 @@ export function SummarizationStudio() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedFile) {
-      return;
-    }
+    if (!selectedFile) return;
 
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setProgress(0);
+    setStage("رفع الملف...");
     setSummaryPlaybackError(null);
-    await run(selectedFile);
+
+    abortRef.current = new AbortController();
+
+    try {
+      // 1. Submit async job
+      const taskId = await submitSummarizeAsync(selectedFile, useGpu);
+      setStage("تم الرفع، في انتظار المعالجة...");
+
+      // 2. Poll for progress
+      const finalResult = await pollTaskStatus(
+        taskId,
+        onProgress,
+        abortRef.current.signal,
+      );
+
+      setResult(finalResult);
+      setProgress(100);
+      setStage("اكتمل!");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "حدث خطأ غير متوقع";
+      setError(msg);
+    } finally {
+      setLoading(false);
+      abortRef.current = null;
+    }
   }
 
   return (
@@ -71,7 +115,7 @@ export function SummarizationStudio() {
               <h2>أدخل الفيديو الذي تريد تلخيصه</h2>
             </div>
             <span className="status-badge">
-              {loading ? "جارٍ المعالجة" : "جاهز"}
+              {loading ? `%${progress}` : "جاهز"}
             </span>
           </div>
 
@@ -91,6 +135,29 @@ export function SummarizationStudio() {
               </p>
             </label>
 
+            {/* ── GPU / CPU toggle ── */}
+            <div className="toggle-row">
+              <span className="toggle-label">طريقة المعالجة</span>
+              <div className="toggle-group">
+                <button
+                  type="button"
+                  className={`toggle-btn ${!useGpu ? "toggle-btn--active" : ""}`}
+                  onClick={() => setUseGpu(false)}
+                  disabled={loading}
+                >
+                  <span>🖥️</span> CPU
+                </button>
+                <button
+                  type="button"
+                  className={`toggle-btn ${useGpu ? "toggle-btn--active" : ""}`}
+                  onClick={() => setUseGpu(true)}
+                  disabled={loading}
+                >
+                  <span>⚡</span> GPU (CUDA)
+                </button>
+              </div>
+            </div>
+
             {selectedFile ? (
               <div className="upload-file-card">
                 <span className="helper-copy">الملف المختار</span>
@@ -106,9 +173,25 @@ export function SummarizationStudio() {
               className="upload-button"
               disabled={!selectedFile || loading}
             >
-              {loading ? "جاري التلخيص الآن..." : "ابدأ التلخيص"}
+              {loading ? `%${progress} — ${stage}` : "ابدأ التلخيص"}
             </button>
           </form>
+
+          {/* ── Progress bar ── */}
+          {loading || progress > 0 ? (
+            <div className="progress-shell">
+              <div className="progress-label">
+                <span>{stage || "جارٍ المعالجة..."}</span>
+                <span>{progress}%</span>
+              </div>
+              <div className="progress-bar">
+                <div
+                  className="progress-fill"
+                  style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
+                />
+              </div>
+            </div>
+          ) : null}
 
           {error ? <div className="studio-alert studio-alert-error">{error}</div> : null}
         </div>
@@ -162,15 +245,14 @@ export function SummarizationStudio() {
                   <source src={sourceVideoUrl} type="video/mp4" />
                 </video>
                 <p className="video-caption">
-                  هذا هو الملف الذي اخترته، ويُعرض هنا قبل بدء المعالجة حتى تكون
-                  التجربة أوضح للمستخدم.
+                  هذا هو الملف الذي اخترته.
                 </p>
               </>
             ) : (
               <div className="studio-empty">
                 <div>
                   <strong>لا توجد معاينة بعد</strong>
-                  <p>بمجرد اختيار ملف فيديو ستظهر معاينته هنا بشكل مباشر.</p>
+                  <p>بمجرد اختيار ملف فيديو ستظهر معاينته هنا.</p>
                 </div>
               </div>
             )}
@@ -190,8 +272,8 @@ export function SummarizationStudio() {
             {loading ? (
               <div className="loading-stage">
                 <div className="loading-ring" />
-                <strong>يتم الآن تحليل المشاهد وتجهيز النسخة المختصرة</strong>
-                <p>هذه المرحلة قد تحتاج بعض الوقت حسب طول الفيديو.</p>
+                <strong>يتم الآن تحليل المشاهد... {progress}%</strong>
+                <p>{stage}</p>
               </div>
             ) : summaryVideoUrl ? (
               <>
@@ -202,15 +284,14 @@ export function SummarizationStudio() {
                   className="video-frame-modern"
                   onError={() =>
                     setSummaryPlaybackError(
-                      "تعذر تشغيل الفيديو داخل المشغل. استخدم رابط الفتح المباشر الموجود بالأسفل.",
+                      "تعذر تشغيل الفيديو داخل المشغل. استخدم رابط الفتح المباشر بالأسفل.",
                     )
                   }
                 >
                   <source src={summaryVideoUrl} type="video/mp4" />
                 </video>
                 <p className="video-caption">
-                  هذه النسخة الناتجة من عملية التلخيص. يمكنك تشغيلها هنا أو فتحها
-                  مباشرة في صفحة مستقلة.
+                  هذه النسخة الناتجة من عملية التلخيص.
                 </p>
                 <div className="video-link-row">
                   <a
@@ -232,10 +313,7 @@ export function SummarizationStudio() {
               <div className="studio-empty">
                 <div>
                   <strong>النتيجة ستظهر هنا</strong>
-                  <p>
-                    بعد انتهاء المعالجة، سيعرض النظام الفيديو الملخّص والنتائج
-                    المرتبطة به في هذا القسم.
-                  </p>
+                  <p>بعد انتهاء المعالجة، سيعرض النظام الفيديو الملخّص هنا.</p>
                 </div>
               </div>
             )}
@@ -292,10 +370,7 @@ export function SummarizationStudio() {
             <div className="studio-empty">
               <div>
                 <strong>لا توجد نتائج زمنية بعد</strong>
-                <p>
-                  بمجرد إنهاء التلخيص، سيعرض النظام هنا المقاطع التي تم الاحتفاظ
-                  بها داخل النسخة النهائية.
-                </p>
+                <p>بمجرد إنهاء التلخيص، سيعرض النظام المقاطع هنا.</p>
               </div>
             </div>
           )}

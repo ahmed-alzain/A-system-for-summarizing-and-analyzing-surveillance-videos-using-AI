@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+import traceback
 import uuid
 from typing import Any, Callable
 
@@ -10,6 +11,7 @@ from loguru import logger
 class TaskStatus:
     PENDING = "PENDING"
     STARTED = "STARTED"
+    PROGRESS = "PROGRESS"
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
 
@@ -29,12 +31,28 @@ def _worker(target: Callable, task_id: str, args: tuple, kwargs: dict) -> None:
         with _lock:
             _task_store[task_id]["status"] = TaskStatus.SUCCESS
             _task_store[task_id]["result"] = result
+            _task_store[task_id]["progress"] = 100
+            _task_store[task_id]["stage"] = "done"
             logger.info("Task {} completed successfully.", task_id)
     except Exception as exc:
+        tb = traceback.format_exc()
         with _lock:
             _task_store[task_id]["status"] = TaskStatus.FAILURE
-            _task_store[task_id]["error"] = str(exc)
-        logger.error("Task {} failed: {}", task_id, exc)
+            _task_store[task_id]["error"] = f"{exc}\n{tb}"
+            _task_store[task_id]["stage"] = "failed"
+        logger.error("Task {} failed: {}\n{}", task_id, exc, tb)
+
+
+def _make_progress_callback(task_id: str) -> Callable[[int, str], None]:
+    """Create a progress callback that updates the task store."""
+    def _cb(percent: int, stage: str) -> None:
+        with _lock:
+            entry = _task_store.get(task_id)
+            if entry:
+                entry["progress"] = max(0, min(100, int(percent)))
+                entry["stage"] = stage
+                entry["status"] = TaskStatus.PROGRESS
+    return _cb
 
 
 def submit_task(target: Callable, *args: Any, **kwargs: Any) -> str:
@@ -48,11 +66,21 @@ def submit_task(target: Callable, *args: Any, **kwargs: Any) -> str:
         _task_store[task_id] = {
             "task_id": task_id,
             "status": TaskStatus.PENDING,
+            "progress": 0,
+            "stage": "queued",
             "result": None,
             "error": None,
         }
 
-    thread = threading.Thread(target=_worker, args=(target, task_id, args, kwargs), daemon=True)
+    # Inject progress callback into kwargs
+    kwargs_with_progress = dict(kwargs)
+    kwargs_with_progress["progress_callback"] = _make_progress_callback(task_id)
+
+    thread = threading.Thread(
+        target=_worker,
+        args=(target, task_id, args, kwargs_with_progress),
+        daemon=True,
+    )
     thread.start()
 
     return task_id
@@ -68,12 +96,16 @@ def get_task_status(task_id: str) -> dict[str, Any]:
             "task_id": task_id,
             "status": "NOT_FOUND",
             "ready": False,
+            "progress": 0,
+            "stage": "not_found",
             "error": f"Task {task_id} not found.",
         }
 
     response: dict[str, Any] = {
         "task_id": entry["task_id"],
         "status": entry["status"],
+        "progress": entry.get("progress", 0),
+        "stage": entry.get("stage", ""),
         "ready": entry["status"] in (TaskStatus.SUCCESS, TaskStatus.FAILURE),
     }
 
@@ -84,6 +116,3 @@ def get_task_status(task_id: str) -> dict[str, Any]:
             response["error"] = entry["error"]
 
     return response
-
-
-

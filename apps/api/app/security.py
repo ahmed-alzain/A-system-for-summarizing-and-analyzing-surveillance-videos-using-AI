@@ -141,7 +141,7 @@ class AuthRateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         # Skip health-check endpoints for simplicity
         path = request.url.path
-        if path in ("/health", "/health/") or path.startswith("/results/") or path.startswith("/uploads/"):
+        if path in ("/health", "/health/") or path.startswith("/results/") or path.startswith("/uploads/") or path.startswith("/ai/tasks/"):
             return await call_next(request)
 
         verify_api_key(request)

@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Header, HTTPException
 
-from .config import API_KEY, API_KEY_NAME, DEFAULT_SUMMARIZATION_CONFIG
-
-
-def get_default_summarization_config() -> dict:
-    return DEFAULT_SUMMARIZATION_CONFIG.copy()
+from .config import API_KEY, API_KEY_NAME
 
 
 def verify_api_key_dependency(x_api_key: str = Header(None, alias="X-API-Key")) -> None:

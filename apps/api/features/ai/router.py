@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import traceback
+import json
 from typing import Any
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from loguru import logger
 from fastapi.responses import StreamingResponse
 
@@ -68,6 +69,52 @@ def summarize_upload(video: UploadFile = File(...)) -> SummarizeVideoResponse:
         video.file.close()
 
 
+# ── Async Upload Endpoint (returns task_id for progress polling) ──
+
+@router.post("/summarize-upload/async")
+def summarize_upload_async(
+    video: UploadFile = File(...),
+    config: str | None = Form(None),
+) -> dict[str, Any]:
+    """Upload a video and submit an async summarization job.
+
+    Optionally accepts a JSON `config` form field (e.g. `{"use_gpu": true}`).
+    Returns a task_id that can be polled via GET /ai/tasks/{task_id}
+    for real-time progress (percent + stage).
+    """
+    try:
+        validate_video_upload(video)
+        stored_path = save_uploaded_video(video.filename or "uploaded-video.mp4", video.file)
+
+        # Parse optional JSON config from the form field
+        parsed_config: dict | None = None
+        if config:
+            try:
+                parsed_config = json.loads(config)
+            except json.JSONDecodeError:
+                raise HTTPException(status_code=400, detail="Invalid JSON in config field")
+
+        from apps.api.workers.local_task_manager import submit_task
+
+        task_id = submit_task(
+            summarize_video,
+            video_path=stored_path,
+            config=parsed_config,
+        )
+        return {
+            "task_id": task_id,
+            "status": "submitted",
+            "detail": "Task submitted to background thread. Poll GET /ai/tasks/{task_id} for progress.",
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Summarize-upload-async failed")
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        video.file.close()
+
+
 @router.post("/evaluate", response_model=EvaluationResponse)
 def evaluate(request: EvaluateVideoRequest) -> EvaluationResponse:
     """Evaluate the quality of a video summary against the original."""
@@ -98,14 +145,11 @@ def get_result(video_name: str) -> VideoResultResponse:
     return VideoResultResponse(**result)
 
 
-# ── Async Processing Endpoints (in-memory, no Docker/Redis needed) ──
+# ── Async Processing Endpoints (in-memory) ──
 
 @router.post("/summarize/async")
 def summarize_async(request: SummarizeVideoRequest) -> dict[str, Any]:
-    """Submit a summarization job to the background task queue (in-memory).
-
-    Returns a task_id that can be polled via GET /ai/tasks/{task_id}
-    """
+    """Submit a summarization job to the background task queue (in-memory)."""
     try:
         validate_video_path(request.video_path)
         from apps.api.workers.local_task_manager import submit_task
@@ -129,7 +173,7 @@ def summarize_async(request: SummarizeVideoRequest) -> dict[str, Any]:
 
 @router.get("/tasks/{task_id}")
 def get_task_status(task_id: str) -> dict[str, Any]:
-    """Poll the status of an async task (submitted via /summarize/async or /crowd-count/async)."""
+    """Poll the status of an async task (includes progress % + stage)."""
     try:
         from apps.api.workers.local_task_manager import get_task_status as _get_status
         return _get_status(task_id)
@@ -177,10 +221,7 @@ def crowd_count_upload(video: UploadFile = File(...)) -> CrowdCountResponse:
 
 @router.post("/crowd-count/async")
 def crowd_count_async(request: CrowdCountRequest) -> dict[str, Any]:
-    """Submit a crowd counting job to the background task queue (in-memory).
-
-    Returns a task_id that can be polled via GET /ai/tasks/{task_id}
-    """
+    """Submit a crowd counting job to the background task queue (in-memory)."""
     try:
         validate_video_path(request.video_path)
         from apps.api.workers.local_task_manager import submit_task
