@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { SiteHeader } from "@/components/SiteHeader";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { CrowdCountingStudio } from "@/features/ai/components/CrowdCountingStudio";
 
 export default function CrowdCountingPage() {
@@ -12,9 +13,9 @@ export default function CrowdCountingPage() {
       <section className="hero-shell hero-shell--inner">
         <SiteHeader />
 
-        <div className="studio-hero glass-card" style={{ borderLeft: "3px solid #ff007f" }}>
+        <div className="studio-hero glass-card studio-hero--crowd">
           <div className="studio-hero__copy">
-            <span className="eyebrow-pill" style={{ backgroundColor: "#ff007f", color: "#fff" }}>Crowd Counting Studio</span>
+            <span className="eyebrow-pill eyebrow-pill--crowd">Crowd Counting Studio</span>
             <h1 className="display-title display-title--small">
               استوديو متطور لعد الحشود وتتبع الأشخاص في فيديوهات المراقبة
             </h1>
@@ -34,9 +35,11 @@ export default function CrowdCountingPage() {
         </div>
       </section>
 
-      <section className="content-section content-section--studio">
-        <CrowdCountingStudio />
-      </section>
+      <ScrollReveal>
+        <section className="content-section content-section--studio">
+          <CrowdCountingStudio />
+        </section>
+      </ScrollReveal>
     </main>
   );
 }

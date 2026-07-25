@@ -2,6 +2,17 @@
 
 import { useEffect, useRef } from "react";
 
+type Theme = "dark" | "light";
+
+/**
+ * Returns the current theme from <html data-theme="...">.
+ * Falls back to "dark" if the attribute isn't set yet.
+ */
+function getTheme(): Theme {
+  if (typeof document === "undefined") return "dark";
+  return (document.documentElement.getAttribute("data-theme") as Theme) ?? "dark";
+}
+
 export function NetworkBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -26,7 +37,26 @@ export function NetworkBackground() {
       return 150;
     };
     
-    const maxDistance = 160;
+    const maxDistance = 180;
+
+    /** Colours adjusted by theme */
+    function particleColor(alpha: number, theme: Theme) {
+      return theme === "light"
+        ? `rgba(31, 119, 210, ${alpha})`        // blue for light bg
+        : `rgba(76, 163, 255, ${alpha})`;
+    }
+
+    function lineColor(alpha: number, theme: Theme) {
+      return theme === "light"
+        ? `rgba(31, 119, 210, ${alpha})`         // blue for light lines
+        : `rgba(76, 163, 255, ${alpha})`;
+    }
+
+    function lineColorEnd(alpha: number, theme: Theme) {
+      return theme === "light"
+        ? `rgba(31, 119, 210, ${alpha})`          // same blue for light
+        : `rgba(111, 247, 242, ${alpha})`;      // original cyan for dark
+    }
 
     class Particle {
       x: number;
@@ -45,8 +75,8 @@ export function NetworkBackground() {
         this.baseY = this.y;
         this.vx = (Math.random() - 0.5) * 0.8;
         this.vy = (Math.random() - 0.5) * 0.8;
-        this.radius = Math.random() * 1.5 + 0.5;
-        this.baseAlpha = Math.random() * 0.5 + 0.3;
+        this.radius = Math.random() * 1.8 + 0.6;   // slightly bigger dots
+        this.baseAlpha = Math.random() * 0.5 + 0.4; // 0.4…0.9 (was 0.3…0.8)
       }
 
       update(canvasWidth: number, canvasHeight: number) {
@@ -75,14 +105,16 @@ export function NetworkBackground() {
         }
       }
 
-      draw(ctx: CanvasRenderingContext2D) {
+      draw(ctx: CanvasRenderingContext2D, theme: Theme) {
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(76, 163, 255, ${this.baseAlpha})`;
+        ctx.fillStyle = particleColor(this.baseAlpha, theme);
         ctx.fill();
         
         ctx.shadowBlur = 10;
-        ctx.shadowColor = "rgba(76, 163, 255, 0.8)";
+        ctx.shadowColor = theme === "light"
+          ? "rgba(31, 119, 210, 0.6)"
+          : "rgba(76, 163, 255, 0.8)";
       }
     }
 
@@ -100,6 +132,8 @@ export function NetworkBackground() {
       if (!ctx || !canvas) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+      const theme = getTheme();
+
       for (let i = 0; i < particles.length; i++) {
         particles[i].update(canvas.width, canvas.height);
         ctx.shadowBlur = 0; 
@@ -113,17 +147,19 @@ export function NetworkBackground() {
             ctx.beginPath();
             ctx.moveTo(particles[i].x, particles[i].y);
             ctx.lineTo(particles[j].x, particles[j].y);
-            const opacity = (1 - distance / maxDistance) * 0.4;
+            // More opaque lines for prominence
+            const opacity = (1 - distance / maxDistance) * 0.85;
             
             const gradient = ctx.createLinearGradient(
               particles[i].x, particles[i].y,
               particles[j].x, particles[j].y
             );
-            gradient.addColorStop(0, `rgba(76, 163, 255, ${opacity})`);
-            gradient.addColorStop(1, `rgba(111, 247, 242, ${opacity})`);
+            gradient.addColorStop(0, lineColor(opacity, theme));
+            gradient.addColorStop(1, lineColorEnd(opacity, theme));
             
             ctx.strokeStyle = gradient;
-            ctx.lineWidth = 1;
+            // Thicker lines (was 1)
+            ctx.lineWidth = Math.max(1, (1 - distance / maxDistance) * 1.8);
             ctx.stroke();
           }
         }
@@ -137,13 +173,15 @@ export function NetworkBackground() {
           ctx.beginPath();
           ctx.moveTo(particles[i].x, particles[i].y);
           ctx.lineTo(mouse.x, mouse.y);
-          const mouseOpacity = (1 - mouseDistance / mouse.radius) * 0.6;
-          ctx.strokeStyle = `rgba(160, 92, 195, ${mouseOpacity})`; // Purple connection to mouse
-          ctx.lineWidth = 1.5;
+          const mouseOpacity = (1 - mouseDistance / mouse.radius) * 0.8;
+          ctx.strokeStyle = theme === "light"
+            ? `rgba(31, 119, 210, ${mouseOpacity})`    // blue for light
+            : `rgba(160, 92, 195, ${mouseOpacity})`;
+          ctx.lineWidth = 2;
           ctx.stroke();
         }
 
-        particles[i].draw(ctx);
+        particles[i].draw(ctx, theme);
       }
       
       animationFrameId = requestAnimationFrame(animate);

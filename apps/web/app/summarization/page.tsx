@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { SiteHeader } from "@/components/SiteHeader";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { SummarizationStudio } from "@/features/ai/components/SummarizationStudio";
 
 export default function SummarizationPage() {
@@ -14,7 +15,9 @@ export default function SummarizationPage() {
 
         <div className="studio-hero glass-card">
           <div className="studio-hero__copy">
-            <span className="eyebrow-pill">Summarization Studio</span>
+            <span className="eyebrow-pill" style={{ backgroundColor: "var(--accent-cyan)", color: "#020810" }}>
+              تلخيص بالفيديو
+            </span>
             <h1 className="display-title display-title--small">
               واجهة تلخيص حديثة تعطيك الفيديو الأصلي والملخّص في نفس المشهد
             </h1>
@@ -35,9 +38,11 @@ export default function SummarizationPage() {
         </div>
       </section>
 
-      <section className="content-section content-section--studio">
-        <SummarizationStudio />
-      </section>
+      <ScrollReveal>
+        <section className="content-section content-section--studio">
+          <SummarizationStudio />
+        </section>
+      </ScrollReveal>
     </main>
   );
 }

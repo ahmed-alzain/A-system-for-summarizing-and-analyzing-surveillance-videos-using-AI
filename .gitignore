@@ -36,3 +36,5 @@ apps/web/.venv/
 # Pretrained models
 pretrained/
 
+#agents
+.agents/*

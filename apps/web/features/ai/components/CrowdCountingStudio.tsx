@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState, useEffect, type ChangeEvent, type FormEvent } from "react";
+import { useMemo, useState, useEffect, useRef, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 
 import { toAbsoluteMediaUrl, type CrowdRecord } from "../api";
 import { useCrowdCountUpload } from "../hooks";
+import { useToast } from "@/components/Toast";
+import { LiveCountBadge } from "@/components/LiveCountBadge";
 
 const steps = [
   {
@@ -66,26 +68,26 @@ function DensityChart({ records }: { records: CrowdRecord[] }) {
   }
 
   return (
-    <div className="density-chart-wrapper" style={{ direction: "ltr", margin: "20px 0" }}>
-      <svg viewBox={`0 0 ${width} ${height}`} className="density-chart-svg" style={{ width: "100%", height: "auto" }}>
+    <div className="density-chart-wrapper">
+      <svg viewBox={`0 0 ${width} ${height}`} className="density-chart-svg">
         <defs>
           <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#00f0ff" stopOpacity="0.4" />
             <stop offset="100%" stopColor="#00f0ff" stopOpacity="0.0" />
           </linearGradient>
         </defs>
-        
+
         {/* Grid lines */}
         <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="#333" strokeWidth="1.5" />
         <line x1={padding} y1={padding} x2={width - padding} y2={padding} stroke="#222" strokeDasharray="4 4" />
         <line x1={padding} y1={(height) / 2} x2={width - padding} y2={(height) / 2} stroke="#222" strokeDasharray="4 4" />
-        
+
         {/* Gradient Area */}
         {areaD && <path d={areaD} fill="url(#areaGrad)" />}
-        
+
         {/* Path Line */}
         {pathD && <path d={pathD} fill="none" stroke="#00f0ff" strokeWidth="3" />}
-        
+
         {/* Peak dots */}
         {points.map((p, i) => {
           const isPeak = p.count === maxVal;
@@ -93,7 +95,7 @@ function DensityChart({ records }: { records: CrowdRecord[] }) {
           if (isPeak || isSampledDot) {
             return (
               <g key={i}>
-                <circle cx={p.x} cy={p.y} r={isPeak ? "5" : "3.5"} fill={isPeak ? "#ff007f" : "#00f0ff"} stroke="#fff" strokeWidth="1" />
+                <circle cx={p.x} cy={p.y} r={isPeak ? "5" : "3.5"} fill={isPeak ? "#55f6e9" : "#00f0ff"} stroke="#fff" strokeWidth="1" />
                 <text x={p.x} y={p.y - 10} fill="#fff" fontSize="9" fontWeight={isPeak ? "bold" : "normal"} textAnchor="middle">
                   {p.count} ({p.time.toFixed(0)}ث)
                 </text>
@@ -102,7 +104,7 @@ function DensityChart({ records }: { records: CrowdRecord[] }) {
           }
           return null;
         })}
-        
+
         {/* Axis Labels */}
         <text x={padding - 8} y={padding + 4} fill="#888" fontSize="9" textAnchor="end">{maxVal}</text>
         <text x={padding - 8} y={height - padding + 4} fill="#888" fontSize="9" textAnchor="end">0</text>
@@ -114,14 +116,43 @@ function DensityChart({ records }: { records: CrowdRecord[] }) {
 
 export function CrowdCountingStudio() {
   const [studioMode, setStudioMode] = useState<"recorded" | "live">("recorded");
-  
+
   // Recorded mode states
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const { showToast } = useToast();
   const { run, loading, error, result } = useCrowdCountUpload();
 
+  const [isDragOver, setIsDragOver] = useState(false);
+
+  const prevResultRef = useRef<string | null>(null);
+  const prevErrorRef = useRef<string | null>(null);
+  const progressTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Show toast when result or error changes
+  useEffect(() => {
+    if (result && prevResultRef.current !== result.video_name) {
+      prevResultRef.current = result.video_name;
+      showToast("اكتمل تحليل الحشود بنجاح! 📊", "success");
+    }
+  }, [result, showToast]);
+
+  useEffect(() => {
+    if (error && prevErrorRef.current !== error) {
+      prevErrorRef.current = error;
+      showToast(error, "error");
+    }
+  }, [error, showToast]);
+
   // Live mode states
+  // Progress bar state for recorded mode
+  const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState("");
+
+  // Live count polling
+  const [liveCount, setLiveCount] = useState(0);
+
   const [liveSource, setLiveSource] = useState<string>("0");
   const [isLiveStreaming, setIsLiveStreaming] = useState<boolean>(false);
 
@@ -136,6 +167,30 @@ export function CrowdCountingStudio() {
     }
     return toAbsoluteMediaUrl(result?.source_video_url);
   }, [result?.source_video_url, sourcePreviewUrl]);
+
+  function onDragOver(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragOver(true);
+  }
+
+  function onDragLeave(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragOver(false);
+  }
+
+  function onDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragOver(false);
+    const file = event.dataTransfer?.files?.[0] ?? null;
+    if (file) {
+      setSelectedFile(file);
+      setPlaybackError(null);
+      setSourcePreviewUrl(URL.createObjectURL(file));
+    }
+  }
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
@@ -156,8 +211,35 @@ export function CrowdCountingStudio() {
     }
 
     setPlaybackError(null);
-    await run(selectedFile);
+    setProgress(0);
+    setStage("جارٍ رفع الملف والمعالجة...");
+
+    // Clear any previous timer first
+    if (progressTimerRef.current) clearInterval(progressTimerRef.current);
+
+    // Simulate progress steps for the sync upload
+    progressTimerRef.current = setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 90) {
+          if (progressTimerRef.current) clearInterval(progressTimerRef.current);
+          progressTimerRef.current = null;
+          return 90;
+        }
+        return prev + 5;
+      });
+    }, 800);
+
+    try {
+      await run(selectedFile);
+    } finally {
+      if (progressTimerRef.current) clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+      setProgress(100);
+      setStage("اكتمل!");
+    }
   }
+
+
 
   async function handleLiveToggle() {
     if (isLiveStreaming) {
@@ -168,10 +250,32 @@ export function CrowdCountingStudio() {
         console.error("Failed to stop live stream explicitly", err);
       }
       setIsLiveStreaming(false);
+      setLiveCount(0);
     } else {
       setIsLiveStreaming(true);
     }
   }
+
+  // Poll live count from backend when streaming
+  useEffect(() => {
+    if (!isLiveStreaming) return;
+
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
+
+    const poll = setInterval(async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/ai/crowd-count/live/count?source=${liveSource}`);
+        if (res.ok) {
+          const data = await res.json();
+          setLiveCount(data.count ?? 0);
+        }
+      } catch {
+        // silently fail — the stream might not be ready yet
+      }
+    }, 1500);
+
+    return () => clearInterval(poll);
+  }, [isLiveStreaming, liveSource]);
 
   // Defensive cleanup to turn off the webcam instantly if the page is closed or navigated away
   useEffect(() => {
@@ -187,37 +291,16 @@ export function CrowdCountingStudio() {
   }, [isLiveStreaming, liveSource]);
 
   return (
-    <div className="studio-container" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+    <div className="studio-container">
       {/* Mode Segmented Toggle */}
-      <div 
-        className="mode-toggle-row" 
-        style={{ 
-          display: "flex", 
-          gap: "15px", 
-          marginBottom: "10px", 
-          borderBottom: "1px solid #222", 
-          paddingBottom: "15px",
-          flexWrap: "wrap"
-        }}
-      >
+      <div className="mode-toggle-row">
         <button
           type="button"
           onClick={() => {
             setStudioMode("recorded");
             setIsLiveStreaming(false);
           }}
-          className={`mode-btn`}
-          style={{
-            padding: "12px 24px",
-            borderRadius: "8px",
-            background: studioMode === "recorded" ? "linear-gradient(135deg, #00f0ff, #ff007f)" : "#111",
-            color: "#fff",
-            border: studioMode === "recorded" ? "none" : "1px solid #333",
-            fontWeight: "bold",
-            cursor: "pointer",
-            transition: "all 0.3s ease",
-            fontSize: "0.95rem"
-          }}
+          className={`mode-btn ${studioMode === "recorded" ? "mode-btn--active" : ""}`}
         >
           تسجيل فيديو للتحليل
         </button>
@@ -226,18 +309,7 @@ export function CrowdCountingStudio() {
           onClick={() => {
             setStudioMode("live");
           }}
-          className={`mode-btn`}
-          style={{
-            padding: "12px 24px",
-            borderRadius: "8px",
-            background: studioMode === "live" ? "linear-gradient(135deg, #00f0ff, #ff007f)" : "#111",
-            color: "#fff",
-            border: studioMode === "live" ? "none" : "1px solid #333",
-            fontWeight: "bold",
-            cursor: "pointer",
-            transition: "all 0.3s ease",
-            fontSize: "0.95rem"
-          }}
+          className={`mode-btn ${studioMode === "live" ? "mode-btn--active" : ""}`}
         >
           بث كاميرا مباشر
         </button>
@@ -258,14 +330,20 @@ export function CrowdCountingStudio() {
               </div>
 
               <form onSubmit={onSubmit} className="studio-form">
-                <label className="upload-field" htmlFor="crowd-video-upload">
+                <label
+                  className={`upload-field ${isDragOver ? "upload-field--drag-over" : ""} ${selectedFile ? "upload-field--selected" : ""}`}
+                  htmlFor="crowd-video-upload"
+                  onDragOver={onDragOver}
+                  onDragLeave={onDragLeave}
+                  onDrop={onDrop}
+                >
                   <input
                     id="crowd-video-upload"
                     type="file"
                     accept="video/mp4,video/avi,video/quicktime,video/x-matroska,video/*"
                     onChange={onFileChange}
                   />
-                  <div className="upload-orb" style={{ background: "linear-gradient(135deg, #00f0ff, #ff007f)" }}>C</div>
+                  <div className="upload-orb upload-orb--crowd">C</div>
                   <strong>اسحب ملف الفيديو الخاص بالمراقبة هنا</strong>
                   <p className="upload-note">
                     سيتولى نموذج YOLOX المدرب تتبع الأشخاص باستخدام ByteTracker وحساب الكثافة اللحظية على طول الفيديو.
@@ -284,8 +362,7 @@ export function CrowdCountingStudio() {
 
                 <button
                   type="submit"
-                  className="upload-button"
-                  style={{ background: "linear-gradient(135deg, #00f0ff, #ff007f)", color: "#fff", fontWeight: "bold" }}
+                  className="upload-button upload-button--crowd"
                   disabled={!selectedFile || loading}
                 >
                   {loading ? "جاري تتبع الحشود والعد..." : "ابدأ تحليل الحشود"}
@@ -293,6 +370,22 @@ export function CrowdCountingStudio() {
               </form>
 
               {error ? <div className="studio-alert studio-alert-error">{error}</div> : null}
+
+              {/* ── Progress bar ── */}
+              {loading || progress > 0 ? (
+                <div className="progress-shell" style={{ marginTop: "16px" }}>
+                  <div className="progress-label">
+                    <span>{stage || "جارٍ المعالجة..."}</span>
+                    <span>{progress}%</span>
+                  </div>
+                  <div className="progress-bar">
+                    <div
+                      className="progress-fill"
+                      style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
+                    />
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div className="studio-block">
@@ -301,14 +394,14 @@ export function CrowdCountingStudio() {
                   <p className="section-kicker">تحكم البث المباشر</p>
                   <h2>تغذية كاميرا الويب أو كاميرا مراقبة IP</h2>
                 </div>
-                <span className="status-badge" style={{ backgroundColor: isLiveStreaming ? "#ff007f" : "#222" }}>
+                <span className={`status-badge ${isLiveStreaming ? "status-badge--live" : "status-badge--off"}`}>
                   {isLiveStreaming ? "بث حي" : "متوقف"}
                 </span>
               </div>
 
-              <div className="studio-form" style={{ marginTop: "15px" }}>
-                <div style={{ marginBottom: "20px" }}>
-                  <label style={{ display: "block", marginBottom: "8px", color: "#aaa", fontSize: "0.85rem" }}>
+              <div className="live-input-group">
+                <div className="live-input-field">
+                  <label className="live-input-label">
                     مصدر تغذية البث (رقم الكاميرا أو رابط RTSP)
                   </label>
                   <input
@@ -316,17 +409,9 @@ export function CrowdCountingStudio() {
                     value={liveSource}
                     onChange={(e) => setLiveSource(e.target.value)}
                     placeholder="أدخل 0 للويبكام أو ضع رابط RTSP"
-                    style={{
-                      width: "100%",
-                      padding: "12px",
-                      borderRadius: "8px",
-                      background: "#111",
-                      border: "1px solid #333",
-                      color: "#fff",
-                      fontSize: "0.95rem"
-                    }}
+                    className="live-input"
                   />
-                  <p style={{ fontSize: "0.75rem", color: "#666", marginTop: "6px", lineHeight: "1.4" }}>
+                  <p className="live-input-hint">
                     ملاحظة: القيمة <strong>0</strong> تعني كاميرا الويب الافتراضية للجهاز. للبث من كاميرات المراقبة، أدخل رابط RTSP الخاص بالبث.
                   </p>
                 </div>
@@ -334,18 +419,7 @@ export function CrowdCountingStudio() {
                 <button
                   type="button"
                   onClick={handleLiveToggle}
-                  className="upload-button"
-                  style={{
-                    background: isLiveStreaming ? "#ff0055" : "linear-gradient(135deg, #00f0ff, #ff007f)",
-                    color: "#fff",
-                    fontWeight: "bold",
-                    border: "none",
-                    padding: "12px",
-                    borderRadius: "8px",
-                    width: "100%",
-                    cursor: "pointer",
-                    fontSize: "0.95rem"
-                  }}
+                  className={`upload-button ${isLiveStreaming ? "upload-button--stop" : "upload-button--crowd"}`}
                 >
                   {isLiveStreaming ? "إيقاف البث المباشر" : "تشغيل البث وتتبع الكثافة"}
                 </button>
@@ -367,7 +441,7 @@ export function CrowdCountingStudio() {
                   key={step.title}
                   className={`step-item ${loading || isLiveStreaming ? "is-active" : ""}`}
                 >
-                  <span className="step-pulse" style={{ backgroundColor: "#ff007f" }}>{index + 1}</span>
+                  <span className="step-pulse step-pulse--pink">{index + 1}</span>
                   <div>
                     <strong>{step.title}</strong>
                     <p>{step.description}</p>
@@ -403,6 +477,16 @@ export function CrowdCountingStudio() {
                       >
                         <source src={sourceVideoUrl} type="video/mp4" />
                       </video>
+                      <div className="video-link-row">
+                        <a
+                          href={sourceVideoUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="result-link"
+                        >
+                          فتح الفيديو الأصلي مباشرة
+                        </a>
+                      </div>
                       <p className="video-caption">
                         الفيديو الأصلي المرفوع قبل تطبيق محرك الذكاء الاصطناعي والتتبع.
                       </p>
@@ -430,7 +514,7 @@ export function CrowdCountingStudio() {
 
                   {loading ? (
                     <div className="loading-stage">
-                      <div className="loading-ring" style={{ borderTopColor: "#ff007f" }} />
+                      <div className="loading-ring loading-ring--pink" />
                       <strong>يتم الآن الكشف عن الأشخاص وتتبعهم ورسم الإحصاءات</strong>
                       <p>تستغرق هذه الخطوة بضع ثوانٍ لمعالجة كل الإطارات.</p>
                     </div>
@@ -457,8 +541,7 @@ export function CrowdCountingStudio() {
                           href={annotatedVideoUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="result-link"
-                          style={{ color: "#00f0ff" }}
+                          className="result-link result-link--cyan"
                         >
                           فتح الفيديو المعالج مباشرة
                         </a>
@@ -482,18 +565,14 @@ export function CrowdCountingStudio() {
                 </article>
               </div>
 
-              <div className="result-stats" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-                <article className="stat-card" style={{ borderRight: "3px solid #ff007f" }}>
+              <div className="result-stats result-stats--2col">
+                <article className="stat-card stat-card--pink">
                   <span>أعلى كثافة حشود</span>
                   <strong>{result?.max_count ?? 0} شخص</strong>
                 </article>
-                <article className="stat-card" style={{ borderRight: "3px solid #00f0ff" }}>
+                <article className="stat-card stat-card--cyan">
                   <span>متوسط الحشود</span>
                   <strong>{result?.avg_count ?? 0} شخص</strong>
-                </article>
-                <article className="stat-card" style={{ borderRight: "3px solid #4caf50" }}>
-                  <span>إجمالي الأشخاص الفريدين</span>
-                  <strong>{result?.unique_objects ?? 0} شخص</strong>
                 </article>
               </div>
 
@@ -510,33 +589,39 @@ export function CrowdCountingStudio() {
               ) : null}
             </>
           ) : (
-            <div className="video-stack-modern" style={{ gridTemplateColumns: "1fr" }}>
-              <article className="video-stage" style={{ width: "100%" }}>
+            <div className="video-stack-modern video-stack-modern--single">
+              <article className="video-stage video-stage--full">
                 <div className="video-stage__head">
                   <div>
                     <p className="section-kicker">البث الحي</p>
                     <h3>بث الكاميرا المحلل مباشرة</h3>
                   </div>
-                  <span className="status-badge" style={{ backgroundColor: isLiveStreaming ? "#ff007f" : "#222", padding: "4px 8px" }}>
+                  <span className={`status-badge ${isLiveStreaming ? "status-badge--live" : "status-badge--off"}`}>
                     {isLiveStreaming ? "بث حي نشط" : "متوقف"}
                   </span>
                 </div>
 
                 {isLiveStreaming ? (
-                  <div style={{ position: "relative", width: "100%", textAlign: "center", margin: "10px 0" }}>
+                  <div className="live-stream-container">
+                    <div className="live-stream-badge-row">
+                      <LiveCountBadge
+                        count={liveCount}
+                        isLive={true}
+                        label="الأشخاص الآن"
+                      />
+                      <span className="meta-chip live-meta-chip-cyan">نموذج تتبع فوري</span>
+                    </div>
                     <img
                       src={`${toAbsoluteMediaUrl("/ai/crowd-count/live")}?source=${liveSource}&t=${Date.now()}`}
-                      className="video-frame-modern"
+                      className="video-frame-modern live-stream-frame"
                       alt="Live Tracked Feed"
-                      style={{ maxWidth: "100%", borderRadius: "12px", border: "2px solid #00f0ff" }}
                     />
-                    <div style={{ marginTop: "15px", display: "flex", gap: "12px", justifyContent: "center" }}>
-                      <span className="meta-chip" style={{ backgroundColor: "rgba(0,240,255,0.15)", color: "#00f0ff" }}>نموذج تتبع فوري</span>
-                      <span className="meta-chip" style={{ backgroundColor: "rgba(255,0,127,0.15)", color: "#ff007f" }}>أوزان MOT17 YOLOX</span>
+                    <div className="live-stream-actions">
+                      <span className="meta-chip live-meta-chip-pink">أوزان MOT17 YOLOX</span>
                     </div>
                   </div>
                 ) : (
-                  <div className="studio-empty" style={{ height: "350px" }}>
+                  <div className="studio-empty studio-empty--tall">
                     <div>
                       <strong>البث المباشر غير مفعل</strong>
                       <p>قم بضبط مصدر التغذية في اليسار، ثم اضغط على "تشغيل البث وتتبع الكثافة" لبدء المعالجة الحية الفورية.</p>
@@ -597,4 +682,3 @@ export function CrowdCountingStudio() {
     </div>
   );
 }
-

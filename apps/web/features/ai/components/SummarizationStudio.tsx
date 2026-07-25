@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 
 import { submitSummarizeAsync, pollTaskStatus, toAbsoluteMediaUrl } from "../api";
 import type { SummarizeVideoResult } from "../api";
+import { useToast } from "@/components/Toast";
 
 const steps = [
   {
@@ -36,6 +37,8 @@ export function SummarizationStudio() {
   // GPU toggle
   const [useGpu, setUseGpu] = useState(false);
 
+  const [isDragOver, setIsDragOver] = useState(false);
+  const { showToast } = useToast();
   const abortRef = useRef<AbortController | null>(null);
 
   const summaryVideoUrl = useMemo(
@@ -52,6 +55,33 @@ export function SummarizationStudio() {
     setProgress(pct);
     setStage(stg);
   }, []);
+
+  function onDragOver(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragOver(true);
+  }
+
+  function onDragLeave(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragOver(false);
+  }
+
+  function onDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragOver(false);
+    const file = event.dataTransfer?.files?.[0] ?? null;
+    if (file) {
+      setSelectedFile(file);
+      setSummaryPlaybackError(null);
+      setResult(null);
+      setProgress(0);
+      setStage("");
+      setSourcePreviewUrl(URL.createObjectURL(file));
+    }
+  }
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
@@ -96,9 +126,11 @@ export function SummarizationStudio() {
       setResult(finalResult);
       setProgress(100);
       setStage("اكتمل!");
+      showToast("تم تلخيص الفيديو بنجاح! 🎉", "success");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "حدث خطأ غير متوقع";
       setError(msg);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
       abortRef.current = null;
@@ -120,7 +152,13 @@ export function SummarizationStudio() {
           </div>
 
           <form onSubmit={onSubmit} className="studio-form">
-            <label className="upload-field" htmlFor="video-upload">
+            <label
+              className={`upload-field ${isDragOver ? "upload-field--drag-over" : ""} ${selectedFile ? "upload-field--selected" : ""}`}
+              htmlFor="video-upload"
+              onDragOver={onDragOver}
+              onDragLeave={onDragLeave}
+              onDrop={onDrop}
+            >
               <input
                 id="video-upload"
                 type="file"
@@ -244,6 +282,16 @@ export function SummarizationStudio() {
                 >
                   <source src={sourceVideoUrl} type="video/mp4" />
                 </video>
+                <div className="video-link-row">
+                  <a
+                    href={sourceVideoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="result-link"
+                  >
+                    فتح الفيديو الأصلي مباشرة
+                  </a>
+                </div>
                 <p className="video-caption">
                   هذا هو الملف الذي اخترته.
                 </p>

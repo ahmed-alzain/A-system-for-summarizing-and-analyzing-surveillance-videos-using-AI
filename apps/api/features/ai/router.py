@@ -273,6 +273,17 @@ def crowd_count_live(
     )
 
 
+@router.get("/crowd-count/live/count")
+def crowd_count_live_get_count(source: str = "0") -> dict:
+    """Returns the latest live crowd count for the given source.
+
+    Poll this endpoint every ~1.5s from the frontend to show a
+    dynamic person count instead of a static fallback value.
+    """
+    from apps.api.ai.processing.crowd_counter.streamer import get_live_count
+    return get_live_count(source=source)
+
+
 @router.post("/crowd-count/live/stop")
 def crowd_count_live_stop(source: str = "0") -> dict:
     """Explicitly releases and shuts down the active live camera stream."""

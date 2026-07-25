@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { SiteHeader } from "@/components/SiteHeader";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { VideoSearchStudio } from "@/features/ai/components/VideoSearchStudio";
 
 export default function VideoSearchPage() {
@@ -12,9 +13,9 @@ export default function VideoSearchPage() {
       <section className="hero-shell hero-shell--inner">
         <SiteHeader />
 
-        <div className="studio-hero glass-card" style={{ borderLeft: "3px solid #c792ea" }}>
+        <div className="studio-hero glass-card studio-hero--search">
           <div className="studio-hero__copy">
-            <span className="eyebrow-pill" style={{ backgroundColor: "#c792ea", color: "#0a0a1a" }}>
+            <span className="eyebrow-pill eyebrow-pill--search">
               Video Search Studio
             </span>
             <h1 className="display-title display-title--small">
@@ -37,9 +38,11 @@ export default function VideoSearchPage() {
         </div>
       </section>
 
-      <section className="content-section content-section--studio">
-        <VideoSearchStudio />
-      </section>
+      <ScrollReveal>
+        <section className="content-section content-section--studio">
+          <VideoSearchStudio />
+        </section>
+      </ScrollReveal>
     </main>
   );
 }

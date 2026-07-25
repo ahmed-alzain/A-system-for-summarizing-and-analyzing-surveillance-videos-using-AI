@@ -112,6 +112,10 @@ class ThreadedVideoCapture:
 #: source string so ``stop_live_crowd_count`` can shut them down.
 active_live_streams: dict[str, ThreadedVideoCapture] = {}
 
+#: Holds the latest crowd count per live source, updated by the streaming
+#: generator so external API endpoints can query it.
+live_counts: dict[str, dict] = {}
+
 
 def stop_live_crowd_count(source: str) -> dict:
     """Explicitly release and shut down the active live camera stream by *source*."""
@@ -119,9 +123,21 @@ def stop_live_crowd_count(source: str) -> dict:
     if cap:
         cap.release()
         active_live_streams.pop(source, None)
+        live_counts.pop(source, None)
         logger.info(f"Explicitly released webcam/RTSP stream for source: {source}")
         return {"status": "stopped", "source": source}
     return {"status": "not_running", "source": source}
+
+
+def get_live_count(source: str) -> dict:
+    """Return the latest crowd count for a live stream source.
+
+    Returns the count if the stream is active, or a zeroed response if not.
+    """
+    counts = live_counts.get(source)
+    if counts is not None:
+        return {"active": True, **counts}
+    return {"active": False, "count": 0, "max_count": 0, "unique_count": 0}
 
 
 # ──────────────────────────────────────────────
@@ -248,6 +264,11 @@ def stream_live_crowd_count(
 
             count = len(online_tlwhs)
             max_count = max(max_count, count)
+            live_counts[source] = {
+                "count": count,
+                "max_count": max_count,
+                "unique_count": len(unique_tracks),
+            }
 
             overlay = online_im.copy()
             cv2.rectangle(overlay, (10, 10), (360, 85), (20, 20, 20), -1)

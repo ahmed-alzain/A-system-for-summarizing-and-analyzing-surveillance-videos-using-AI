@@ -1,6 +1,10 @@
+"use client";
+
+import { useCallback, useRef, useEffect, useState } from "react";
 import Link from "next/link";
 
 import { SiteHeader } from "@/components/SiteHeader";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 const featureCards = [
   {
@@ -31,16 +35,106 @@ const highlights = [
 ];
 
 export default function HomePage() {
+  const [scrollY, setScrollY] = useState(0);
+
+  const handleScroll = useCallback(() => {
+    setScrollY(window.scrollY);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [handleScroll]);
+
+  // Parallax transforms
+  const glowOneY = scrollY * 0.08;
+  const glowTwoY = scrollY * -0.06;
+  const heroY = scrollY * 0.03;
+
+  // Tilt card + ripple effect handler
+  useEffect(() => {
+    let rafId: number;
+
+    function handleTilt(e: MouseEvent) {
+      rafId = requestAnimationFrame(() => {
+        const cards = document.querySelectorAll<HTMLElement>(".tilt-card");
+        for (const card of cards) {
+          const rect = card.getBoundingClientRect();
+          const x = ((e.clientX - rect.left) / rect.width) * 100;
+          const y = ((e.clientY - rect.top) / rect.height) * 100;
+          card.style.setProperty("--mouse-x", `${x}%`);
+          card.style.setProperty("--mouse-y", `${y}%`);
+
+          // Subtle 3D rotation
+          const rotateX = ((y - 50) / 50) * -3;
+          const rotateY = ((x - 50) / 50) * 3;
+          card.style.transform = `perspective(800px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.01)`;
+        }
+      });
+    }
+
+    function resetTilt() {
+      cancelAnimationFrame(rafId);
+      const cards = document.querySelectorAll<HTMLElement>(".tilt-card");
+      for (const card of cards) {
+        card.style.transform = "";
+      }
+    }
+
+    // Ripple effect on buttons
+    function handleRipple(e: MouseEvent) {
+      const btn = (e.currentTarget as HTMLElement);
+      const rect = btn.getBoundingClientRect();
+      const rippleEl = document.createElement("span");
+      rippleEl.className = "ripple";
+      const size = Math.max(rect.width, rect.height);
+      rippleEl.style.width = `${size}px`;
+      rippleEl.style.height = `${size}px`;
+      rippleEl.style.left = `${e.clientX - rect.left - size / 2}px`;
+      rippleEl.style.top = `${e.clientY - rect.top - size / 2}px`;
+      btn.appendChild(rippleEl);
+      rippleEl.addEventListener("animationend", () => rippleEl.remove());
+    }
+
+    document.addEventListener("mousemove", handleTilt, { passive: true });
+    document.addEventListener("mouseleave", resetTilt, { passive: true });
+
+    // Attach ripple to buttons
+    const buttons = document.querySelectorAll<HTMLElement>(
+      ".primary-cta, .secondary-cta, .upload-button, .search-submit-btn"
+    );
+    for (const btn of buttons) {
+      btn.style.position = "relative";
+      btn.style.overflow = "hidden";
+      btn.addEventListener("click", handleRipple);
+    }
+
+    return () => {
+      document.removeEventListener("mousemove", handleTilt);
+      document.removeEventListener("mouseleave", resetTilt);
+      for (const btn of buttons) {
+        btn.removeEventListener("click", handleRipple);
+      }
+    };
+  }, []);
+
   return (
     <main className="ai-page">
-      <div className="ai-page__glow ai-page__glow--one" />
-      <div className="ai-page__glow ai-page__glow--two" />
+      {/* Parallax Glow Layers */}
+      <div
+        className="ai-page__glow ai-page__glow--one"
+        style={{ transform: `translateY(${glowOneY}px)` }}
+      />
+      <div
+        className="ai-page__glow ai-page__glow--two"
+        style={{ transform: `translateY(${glowTwoY}px)` }}
+      />
 
-      <section className="hero-shell">
+      <section className="hero-shell" style={{ transform: `translateY(${-heroY}px)` }}>
         <SiteHeader />
 
         <div className="hero-bento">
-          <section className="hero-bento__main glass-card glass-card--hero">
+          <section className="hero-bento__main glass-card glass-card--hero tilt-card">
             <div className="eyebrow-row">
               <span className="eyebrow-pill">مشروع تخرج</span>
               <span className="eyebrow-meta">كلية الهندسة · قسم المعلوماتية</span>
@@ -67,7 +161,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          <aside className="hero-bento__status glass-card">
+          <aside className="hero-bento__status glass-card tilt-card">
             <div className="status-badge">النظام قيد التشغيل</div>
             <h2>سير عمل معالجة الفيديو</h2>
             <div className="signal-list">
@@ -95,13 +189,13 @@ export default function HomePage() {
             </div>
           </aside>
 
-          <article className="hero-bento__metric glass-card">
+          <article className="hero-bento__metric glass-card tilt-card">
             <span className="metric-label">مكونات النظام</span>
             <strong>تلخيص + عد حشود + بحث</strong>
             <p>ثلاث وحدات تشغيلية متكاملة: تلخيص ذكي، عدّ آني للحشود، وبحث وصفي في محتوى الفيديو.</p>
           </article>
 
-          <article className="hero-bento__metric glass-card">
+          <article className="hero-bento__metric glass-card tilt-card">
             <span className="metric-label">التقنيات الأساسية</span>
             <strong>YOLOX + ByteTrack + CUDA 13</strong>
             <p>كشف وتتبع الأشخاص عبر GPU محلي (NVIDIA CUDA 13) دون الحاجة لاتصال بالإنترنت أو خدمات سحابية.</p>
@@ -109,68 +203,77 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="about-project" className="content-section">
-        <div className="section-heading">
-          <p className="section-kicker">حول النظام</p>
-          <h2>حل متكامل لتحليل كاميرات المراقبة بتقنيات الذكاء الاصطناعي</h2>
-        </div>
+      <ScrollReveal>
+        <section id="about-project" className="content-section">
+          <div className="section-heading">
+            <p className="section-kicker">حول النظام</p>
+            <h2>حل متكامل لتحليل كاميرات المراقبة بتقنيات الذكاء الاصطناعي</h2>
+          </div>
 
-        <div className="overview-grid">
-          <article className="overview-panel glass-card">
-            <h3>المشكلة</h3>
-            <p>
-              ساعات طويلة من تسجيلات المراقبة لا يملك المشرفون الوقت الكافي
-              لمراجعتها بالكامل. الأحداث الهامة تضيع بين ساعات من اللقطات الخالية من الحركة.
-            </p>
-          </article>
+          <div className="overview-grid">
+            <article className="overview-panel glass-card tilt-card">
+              <h3>المشكلة</h3>
+              <p>
+                ساعات طويلة من تسجيلات المراقبة لا يملك المشرفون الوقت الكافي
+                لمراجعتها بالكامل. الأحداث الهامة تضيع بين ساعات من اللقطات الخالية من الحركة.
+              </p>
+            </article>
 
-          <article className="overview-panel glass-card">
-            <h3>الحل</h3>
-            <p>
-              نظام يستخدم الرؤية الحاسوبية والتعلم العميق لتحليل الفيديو آنياً،
-              استخراج المقاطع النشطة، عدّ الحشود، والسماح بالبحث عن الأحداث
-              باستخدام وصف نصي بسيط.
-            </p>
-          </article>
+            <article className="overview-panel glass-card tilt-card">
+              <h3>الحل</h3>
+              <p>
+                نظام يستخدم الرؤية الحاسوبية والتعلم العميق لتحليل الفيديو آنياً،
+                استخراج المقاطع النشطة، عدّ الحشود، والسماح بالبحث عن الأحداث
+                باستخدام وصف نصي بسيط.
+              </p>
+            </article>
 
-          <article className="overview-panel glass-card overview-panel--list">
-            <h3>مميزات النظام</h3>
-            <ul>
-              {highlights.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </article>
-        </div>
-      </section>
+            <article className="overview-panel glass-card overview-panel--list tilt-card">
+              <h3>مميزات النظام</h3>
+              <ul>
+                {highlights.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </article>
+          </div>
+        </section>
+      </ScrollReveal>
 
       <section className="content-section">
-        <div className="section-heading">
-          <p className="section-kicker">الوحدات التشغيلية</p>
-          <h2>ثلاث واجهات متكاملة تغطي دورة حياة تحليل فيديوهات المراقبة</h2>
-        </div>
+        <ScrollReveal>
+          <div className="section-heading">
+            <p className="section-kicker">الوحدات التشغيلية</p>
+            <h2>ثلاث واجهات متكاملة تغطي دورة حياة تحليل فيديوهات المراقبة</h2>
+          </div>
+        </ScrollReveal>
 
         <div className="feature-grid-modern">
           {featureCards.map((card, index) => (
-            <article key={card.title} className="feature-panel glass-card">
-              <span className="feature-index">0{index + 1}</span>
-              <h3>{card.title}</h3>
-              <p>{card.body}</p>
-              <div className="feature-footer">
-                <span>{card.meta}</span>
-                <Link href={card.href}>الدخول إلى الواجهة</Link>
-              </div>
-            </article>
+            <ScrollReveal key={card.title} delay={index * 120}>
+              <article className="feature-panel glass-card tilt-card">
+                <span className="feature-index">0{index + 1}</span>
+                <h3>{card.title}</h3>
+                <p>{card.body}</p>
+                <div className="feature-footer">
+                  <span>{card.meta}</span>
+                  <Link href={card.href}>الدخول إلى الواجهة</Link>
+                </div>
+              </article>
+            </ScrollReveal>
           ))}
         </div>
       </section>
 
-      <section id="future-work" className="content-section content-section--compact">
-        <div className="future-banner glass-card glass-card--inverse">
-          <p className="section-kicker">التطوير المستقبلي</p>
-          <h2>نعمل على إضافة البحث الدلالي المتقدم باستخدام نماذج الرؤية واللغة (VLM) لفهم أعمق لمحتوى الفيديو وتصنيف الأحداث تلقائياً.</h2>
-        </div>
-      </section>
+      <ScrollReveal>
+        <section id="future-work" className="content-section content-section--compact">
+          <div className="future-banner glass-card glass-card--inverse tilt-card">
+            <p className="section-kicker">التطوير المستقبلي</p>
+            <h2>نعمل على إضافة البحث الدلالي المتقدم باستخدام نماذج الرؤية واللغة (VLM) لفهم أعمق لمحتوى الفيديو وتصنيف الأحداث تلقائياً.</h2>
+          </div>
+        </section>
+      </ScrollReveal>
     </main>
   );
 }
+
