@@ -1,10 +1,13 @@
 import sys
 
-from apps.api.app.config import DEFAULT_SUMMARIZATION_CONFIG, VIDEO_EXTENSIONS, VIDEOS_DIR
+from apps.api.ai.processing.motion_summary.config import (
+    DEFAULT_SUMMARIZATION_CONFIG,
+)
+from apps.api.app.config import VIDEO_EXTENSIONS, VIDEOS_DIR
 from apps.api.features.ai.service import find_videos, summarize_video
 
 
-CONFIG = DEFAULT_SUMMARIZATION_CONFIG.copy()
+CONFIG = DEFAULT_SUMMARIZATION_CONFIG.model_dump()
 
 
 def main():

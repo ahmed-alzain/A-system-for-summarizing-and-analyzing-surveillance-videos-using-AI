@@ -13,9 +13,27 @@ from yolox.utils import (
     xyxy2xywh
 )
 from yolox.tracker.byte_tracker import BYTETracker
-from yolox.sort_tracker.sort import Sort
-from yolox.deepsort_tracker.deepsort import DeepSort
-from yolox.motdt_tracker.motdt_tracker import OnlineTracker
+
+# ── Unused trackers (kept for reference, not installed) ──
+try:
+    from yolox.sort_tracker.sort import Sort
+except ImportError:
+    logger.warning("Sort tracker not available — evaluate_sort() will not work")
+    Sort = None  # type: ignore
+
+
+try:
+    from yolox.deepsort_tracker.deepsort import DeepSort
+except ImportError:
+    logger.warning("DeepSort tracker not available — evaluate_deepsort() will not work")
+    DeepSort = None  # type: ignore
+
+
+try:
+    from yolox.motdt_tracker.motdt_tracker import OnlineTracker
+except ImportError:
+    logger.warning("OnlineTracker (MOTDT) not available — evaluate_motdt() will not work")
+    OnlineTracker = None  # type: ignore
 
 import contextlib
 import io

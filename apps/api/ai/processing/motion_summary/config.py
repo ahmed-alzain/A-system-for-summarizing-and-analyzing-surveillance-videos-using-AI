@@ -5,6 +5,85 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pydantic import BaseModel, Field
+
+
+# ──────────────────────────────────────────────
+# Pydantic models (API-facing, single source of truth)
+# ──────────────────────────────────────────────
+
+
+class ScoreWeightsConfig(BaseModel):
+    """Weights for the 5 motion-scoring components (must sum to ~1.0).
+
+    Pydantic counterpart of the internal ``ScoreWeights`` dataclass.
+    """
+    area: float = Field(default=0.30, ge=0, le=1)
+    persistence: float = Field(default=0.20, ge=0, le=1)
+    travel: float = Field(default=0.20, ge=0, le=1)
+    coherence: float = Field(default=0.15, ge=0, le=1)
+    direction: float = Field(default=0.15, ge=0, le=1)
+
+
+class SummarizationConfig(BaseModel):
+    """
+    Unified summarisation configuration — single source of truth for
+    every layer (API schema, service logic, motion detector, recorder).
+
+    All defaults mirror the internal dataclasses (AnalysisConfig /
+    RecordingConfig) so callers may override only what they need.
+    """
+
+    # ── GPU ──
+    use_gpu: bool = Field(
+        default=False,
+        description="Use GPU (CUDA) acceleration for motion detection",
+    )
+
+    # ── Analysis / detection (→ AnalysisConfig) ──
+    width: int = Field(default=640, ge=160)
+    analysis_fps: float = Field(default=8.0, gt=0)
+    warmup_seconds: float = Field(default=15.0, ge=0)
+    background_history: int = Field(default=500, ge=10)
+    var_threshold: float = Field(default=20.0, ge=1)
+    detect_shadows: bool = Field(default=True)
+
+    min_blob_area_ratio: float = Field(default=0.0015, ge=0, le=1)
+    min_total_area_ratio: float = Field(default=0.0025, ge=0, le=1)
+    area_full_score_ratio: float = Field(default=0.030, ge=0, le=1)
+    max_global_change_ratio: float = Field(default=0.65, ge=0, le=1)
+
+    min_persistence_frames: int = Field(default=3, ge=1)
+    persistence_full_score_frames: int = Field(default=8, ge=1)
+    reset_after_missing_frames: int = Field(default=2, ge=1)
+
+    hotspot_learning_rate: float = Field(default=0.003, ge=0, le=1)
+    hotspot_penalty: float = Field(default=0.65, ge=0, le=1)
+
+    open_kernel: int = Field(default=3, ge=1, le=31)
+    close_kernel: int = Field(default=9, ge=1, le=31)
+    score_threshold: float = Field(default=0.52, ge=0, le=1)
+
+    weights: ScoreWeightsConfig | None = None
+
+    # ── Recording (→ RecordingConfig) ──
+    pre_seconds: float = Field(default=2.0, ge=0)
+    post_seconds: float = Field(default=4.0, ge=0)
+    min_event_seconds: float = Field(default=1.0, ge=0)
+    max_event_seconds: float = Field(default=180.0, ge=1)
+    jpeg_quality: int = Field(default=85, ge=1, le=100)
+    codec: str = Field(default="mp4v")
+    default_fps: float = Field(default=15.0, gt=0)
+
+
+#: Shorthand convenience — callers that just want the stock defaults
+#: can ``from .config import DEFAULT_SUMMARIZATION_CONFIG``.
+DEFAULT_SUMMARIZATION_CONFIG: SummarizationConfig = SummarizationConfig()
+
+
+# ──────────────────────────────────────────────
+# Internal dataclasses (processing layer)
+# ──────────────────────────────────────────────
 
 
 @dataclass(slots=True)

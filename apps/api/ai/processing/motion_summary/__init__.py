@@ -3,9 +3,12 @@
 from .config import (
     AppConfig,
     AnalysisConfig,
+    DEFAULT_SUMMARIZATION_CONFIG,
     RecordingConfig,
     RuntimeConfig,
     ScoreWeights,
+    ScoreWeightsConfig,
+    SummarizationConfig,
     load_config,
 )
 from .detector import (
@@ -23,9 +26,12 @@ __version__ = "0.1.0"
 __all__ = [
     "AppConfig",
     "AnalysisConfig",
+    "DEFAULT_SUMMARIZATION_CONFIG",
     "RecordingConfig",
     "RuntimeConfig",
     "ScoreWeights",
+    "ScoreWeightsConfig",
+    "SummarizationConfig",
     "load_config",
     "SignificantMotionDetector",
     "GpuSignificantMotionDetector",
