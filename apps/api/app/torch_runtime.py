@@ -10,7 +10,7 @@ from typing import Any
 
 DEFAULT_CUDA_ALLOC_CONF = "max_split_size_mb:128,expandable_segments:True,garbage_collection_threshold:0.8"
 DEFAULT_CUDA_MEMORY_FRACTION = 0.85
-TARGET_CUDA_DEVICE_NAME = "NVIDIA GeForce RTX 2050"
+TARGET_CUDA_DEVICE_NAME = os.environ.get("SURVEILLANCE_TARGET_CUDA_DEVICE", "")
 
 logger = logging.getLogger(__name__)
 
@@ -80,22 +80,22 @@ def bootstrap_cuda_environment(target_gpu_name: str = TARGET_CUDA_DEVICE_NAME) -
             "cached": True,
         }
 
-    target = (target_gpu_name or "").strip().lower()
-    if not target:
-        return {"selected": False, "reason": "no_target"}
-
     devices = _query_nvidia_gpus()
     if not devices:
         raise RuntimeError(
             "Could not detect NVIDIA GPUs with nvidia-smi. "
-            f"{target_gpu_name} is required for this server."
+            "An NVIDIA GPU is required for this server."
         )
 
+    target = (target_gpu_name or "").strip().lower()
     selected = None
-    for device in devices:
-        if target in device["name"].lower():
-            selected = device
-            break
+    if target:
+        for device in devices:
+            if target in device["name"].lower():
+                selected = device
+                break
+    else:
+        selected = devices[0]
 
     if selected is None:
         available = ", ".join(

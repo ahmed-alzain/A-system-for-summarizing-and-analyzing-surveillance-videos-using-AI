@@ -23,11 +23,17 @@ class LocalModelError(RuntimeError):
 _SUPPORTED_TORCH_MAJOR_MINOR = (2, 4)
 _SUPPORTED_TORCHVISION_MAJOR_MINOR = (0, 19)
 
+_REPO_ROOT = Path(__file__).resolve().parents[5]
+_DEFAULT_QWEN_PRETRAINED_DIR = _REPO_ROOT / "pretrained" / "qwen"
+_QWEN_MODEL_DIR = Path(
+    os.environ.get("SURVEILLANCE_QWEN_MODEL_DIR", str(_DEFAULT_QWEN_PRETRAINED_DIR))
+)
+
 
 # Short aliases → full HuggingFace model IDs
 MODEL_ALIASES: dict[str, str] = {
-    "qwen8b": r"C:\\Users\\Ahmed Alzain\\Desktop\\A-system-for-summarizing-and-analyzing-surveillance-videos-using-AI\\pretrained\\qwen",
-    "qwen2b": r"C:\\Users\\Ahmed Alzain\\Desktop\\A-system-for-summarizing-and-analyzing-surveillance-videos-using-AI\\pretrained\\qwen",
+    "qwen8b": str(_QWEN_MODEL_DIR),
+    "qwen2b": str(_QWEN_MODEL_DIR),
 }
 
 # Reverse lookup: full HuggingFace ID → short alias
