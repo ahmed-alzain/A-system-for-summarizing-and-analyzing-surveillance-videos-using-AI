@@ -31,7 +31,7 @@ app = FastAPI(
     title="Surveillance Video AI API",
     description="A system for summarizing and analyzing surveillance videos using AI — "
     "supports motion detection, crowd counting, video summarization, and live streaming.",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=app_lifespan,
     contact={"name": "Surveillance AI Team"},
 )
@@ -52,19 +52,39 @@ app.add_middleware(
 )
 
 # ──────────────────────────────────────────────
-# Auth & Rate Limiting Middleware (second)
-# ──────────────────────────────────────────────
-app.add_middleware(AuthRateLimitMiddleware)
-
-# ──────────────────────────────────────────────
 # Global Exception Handlers
 # ──────────────────────────────────────────────
 register_exception_handlers(app)
 
 # ──────────────────────────────────────────────
+# Initialize Database (creates tables on startup)
+# ──────────────────────────────────────────────
+from apps.api.app.auth.database import init_db
+init_db()
+
+# ──────────────────────────────────────────────
 # Routers
 # ──────────────────────────────────────────────
 app.include_router(ai_router, prefix="/ai", tags=["ai"])
+
+# Auth & camera routers
+from apps.api.app.auth.router import router as auth_router
+from apps.api.app.cameras.router import router as cameras_router
+app.include_router(auth_router)
+app.include_router(cameras_router)
+
+# Analytics router
+from apps.api.app.analytics.router import router as analytics_router
+app.include_router(analytics_router)
+
+# Notifications WebSocket router
+from apps.api.app.notifications.router import router as notifications_router
+app.include_router(notifications_router)
+
+# ──────────────────────────────────────────────
+# Auth & Rate Limiting Middleware (after routers)
+# ──────────────────────────────────────────────
+app.add_middleware(AuthRateLimitMiddleware)
 
 # ──────────────────────────────────────────────
 # Static file mounts

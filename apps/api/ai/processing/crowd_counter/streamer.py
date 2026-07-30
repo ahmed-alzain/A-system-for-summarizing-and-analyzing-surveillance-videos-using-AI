@@ -55,13 +55,22 @@ class ThreadedVideoCapture:
     def _reader(self) -> None:
         consecutive_failures = 0
         while not self.stopped:
-            ret, frame = self.cap.read()
+            try:
+                ret, frame = self.cap.read()
+            except cv2.error as exc:
+                # RTSP streams often throw C++ exceptions on connection drop
+                logger.warning("OpenCV read error (source may have disconnected): {}", exc)
+                ret, frame = False, None
+            except Exception as exc:
+                logger.warning("Unexpected error in capture reader: {}", exc)
+                ret, frame = False, None
+
             if not ret or frame is None:
                 consecutive_failures += 1
                 if consecutive_failures > 100:
                     logger.error("Threaded capture reader stopped: too many consecutive failures")
                     break
-                time.sleep(0.05)
+                time.sleep(0.1)
                 continue
 
             consecutive_failures = 0
@@ -112,19 +121,30 @@ class ThreadedVideoCapture:
 #: source string so ``stop_live_crowd_count`` can shut them down.
 active_live_streams: dict[str, ThreadedVideoCapture] = {}
 
+#: Shared stop events per source — when set, ALL generators for that source
+#: exit their loop immediately. This ensures stop kills every concurrent
+#: generator (e.g. when the frontend re-opens the MJPEG connection).
+stop_events: dict[str, threading.Event] = {}
+
 #: Holds the latest crowd count per live source, updated by the streaming
 #: generator so external API endpoints can query it.
 live_counts: dict[str, dict] = {}
 
 
 def stop_live_crowd_count(source: str) -> dict:
-    """Explicitly release and shut down the active live camera stream by *source*."""
+    """Explicitly release and shut down ALL active live streams for *source*."""
+    # Signal every generator for this source to exit immediately
+    evt = stop_events.get(source)
+    if evt:
+        evt.set()
     cap = active_live_streams.get(source)
     if cap:
         cap.release()
         active_live_streams.pop(source, None)
-        live_counts.pop(source, None)
-        logger.info(f"Explicitly released webcam/RTSP stream for source: {source}")
+    live_counts.pop(source, None)
+    stop_events.pop(source, None)
+    logger.info(f"Explicitly released webcam/RTSP stream for source: {source}")
+    if cap:
         return {"status": "stopped", "source": source}
     return {"status": "not_running", "source": source}
 
@@ -166,6 +186,7 @@ def stream_live_crowd_count(
     ``StreamingResponse`` in FastAPI.
     """
     # Parse source — number → webcam index, string → RTSP URL / file path
+    # Note: FastAPI already decodes URL query parameters, so %40 stays as %40 (correct for RTSP)
     source_val: int | str = int(source) if source.isdigit() else source
 
     # ── Load YOLOX model ──
@@ -208,6 +229,9 @@ def stream_live_crowd_count(
         logger.error(f"Cannot open live source: {source}")
         return
 
+    # Use a shared stop event so that calling stop_live_crowd_count
+    # kills every concurrent generator for the same source.
+    stop_evt = stop_events.setdefault(source, threading.Event())
     active_live_streams[source] = cap
 
     fps = float(cap.get(cv2.CAP_PROP_FPS)) or 30.0
@@ -223,7 +247,7 @@ def stream_live_crowd_count(
 
     try:
         while True:
-            if cap.stopped:
+            if cap.stopped or stop_evt.is_set():
                 break
 
             ret, frame = cap.read()
@@ -310,4 +334,7 @@ def stream_live_crowd_count(
     finally:
         cap.release()
         active_live_streams.pop(source, None)
+        # Only clear the stop event if no new generator has taken over
+        if stop_events.get(source) is stop_evt:
+            stop_events.pop(source, None)
         release_cuda_cache(torch)

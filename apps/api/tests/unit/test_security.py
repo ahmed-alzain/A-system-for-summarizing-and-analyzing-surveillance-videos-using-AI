@@ -5,6 +5,7 @@ from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from apps.api.app.security import (
     AuthRateLimitMiddleware,
@@ -137,12 +138,15 @@ class TestCheckRateLimit:
     def test_passes_when_disabled(self):
         with patch("apps.api.app.security.RATE_LIMIT_ENABLED", False):
             mock_request = MagicMock(spec=Request)
-            check_rate_limit(mock_request)  # Should not raise
+            result = check_rate_limit(mock_request)  # Should return None
+            assert result is None
 
     def test_blocks_after_limit_exceeded(self):
         """Verify that after exhausting the burst, additional requests are blocked.
 
         The default config gives 30 tokens so we consume 31 to trigger rejection.
+        check_rate_limit now returns a JSONResponse (status 429) instead of raising
+        HTTPException so that BaseHTTPMiddleware doesn't swallow the status code.
         """
         with patch("apps.api.app.security.RATE_LIMIT_ENABLED", True):
             mock_request = MagicMock(spec=Request)
@@ -153,10 +157,10 @@ class TestCheckRateLimit:
             for _ in range(30):
                 check_rate_limit(mock_request)
 
-            # The 31st call should be blocked
-            with pytest.raises(HTTPException) as exc:
-                check_rate_limit(mock_request)
-            assert exc.value.status_code == 429
+            # The 31st call should return a 429 JSONResponse
+            result = check_rate_limit(mock_request)
+            assert isinstance(result, JSONResponse)
+            assert result.status_code == 429
 
 
 class TestExceptionHandlers:
@@ -200,3 +204,20 @@ class TestAuthRateLimitMiddleware:
             client = TestClient(app)
             response = client.get("/test", headers={"X-API-Key": "valid-key"})
             assert response.status_code == 200
+
+    def test_rate_limit_exempt_prefix_bypasses_limiter(self):
+        """Paths under /ai/crowd-count/live should bypass rate limiting."""
+        app = FastAPI()
+        app.add_middleware(AuthRateLimitMiddleware)
+
+        @app.get("/ai/crowd-count/live/count")
+        def live_count():
+            return {"count": 0}
+
+        from fastapi.testclient import TestClient
+
+        client = TestClient(app)
+        # Make many requests — none should be rate-limited
+        for _ in range(50):
+            response = client.get("/ai/crowd-count/live/count")
+            assert response.status_code == 200, f"Got {response.status_code} on poll request"

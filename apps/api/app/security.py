@@ -112,22 +112,26 @@ def _client_ip(request: Request) -> str:
     return "unknown"
 
 
-def check_rate_limit(request: Request) -> None:
+def check_rate_limit(request: Request) -> JSONResponse | None:
     """Apply token-bucket rate limiting keyed by client IP.
 
-    Raises 429 when the bucket is empty.
+    Returns a 429 JSONResponse when the bucket is empty, or None if OK.
+    We return a response instead of raising HTTPException because
+    ``BaseHTTPMiddleware`` catches exceptions thrown inside ``dispatch``
+    and re-wraps them as 500 errors — the 429 status is lost.
     """
     if not RATE_LIMIT_ENABLED:
-        return
+        return None
 
     client_ip = _client_ip(request)
     bucket = _buckets[client_ip]
 
     if not bucket.consume():
-        raise HTTPException(
+        return JSONResponse(
             status_code=429,
-            detail=f"Rate limit exceeded ({RATE_LIMIT_DEFAULT}). Try again later.",
+            content={"error": f"Rate limit exceeded ({RATE_LIMIT_DEFAULT}). Try again later.", "status_code": 429},
         )
+    return None
 
 
 # ──────────────────────────────────────────────
@@ -138,14 +142,28 @@ def check_rate_limit(request: Request) -> None:
 class AuthRateLimitMiddleware(BaseHTTPMiddleware):
     """Combined middleware that applies auth + rate limiting to every request."""
 
+    # Paths exempt from rate-limiting (high-frequency polling / streaming)
+    _RATE_EXEMPT_PREFIXES = ("/ai/crowd-count/live",)
+
     async def dispatch(self, request: Request, call_next):
         # Skip health-check endpoints for simplicity
         path = request.url.path
-        if path in ("/health", "/health/") or path.startswith("/results/") or path.startswith("/uploads/") or path.startswith("/ai/tasks/"):
+        if (
+            path in ("/health", "/health/")
+            or path.startswith("/results/")
+            or path.startswith("/uploads/")
+            or path.startswith("/ai/tasks/")
+            or any(path.startswith(pfx) for pfx in self._RATE_EXEMPT_PREFIXES)
+        ):
+            # Still apply API-key auth for exempt paths, just skip rate-limit
+            verify_api_key(request)
             return await call_next(request)
 
         verify_api_key(request)
-        check_rate_limit(request)
+
+        rate_response = check_rate_limit(request)
+        if rate_response is not None:
+            return rate_response
 
         return await call_next(request)
 

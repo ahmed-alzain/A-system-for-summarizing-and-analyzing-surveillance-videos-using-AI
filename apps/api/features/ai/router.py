@@ -20,6 +20,11 @@ from .schema import (
     CrowdCountRequest,
     CrowdCountResponse,
     CrowdCountResultResponse,
+    SearchIndexRequest,
+    SearchIndexResponse,
+    SearchQueryRequest,
+    SearchQueryResponse,
+    SearchStatsResponse,
 )
 from .service import (
     evaluate_video,
@@ -29,6 +34,14 @@ from .service import (
     crowd_count_video,
     get_crowd_count_result,
 )
+from .search_service import (
+    index_video_search,
+    search_video_text,
+    search_video_image,
+    get_search_stats,
+    get_indexed_files_list,
+)
+
 
 
 router = APIRouter()
@@ -288,3 +301,112 @@ def crowd_count_live_get_count(source: str = "0") -> dict:
 def crowd_count_live_stop(source: str = "0") -> dict:
     """Explicitly releases and shuts down the active live camera stream."""
     return stop_live_crowd_count(source=source)
+
+
+# ── Search Endpoints (SentrySearch) ──
+
+@router.post("/search/index", response_model=SearchIndexResponse)
+def search_index(request: SearchIndexRequest) -> SearchIndexResponse:
+    """Index a server-side video file into the SentrySearch ChromaDB vector store."""
+    try:
+        validate_video_path(request.video_path)
+        result = index_video_search(
+            video_path=request.video_path,
+            chunk_duration=request.chunk_duration,
+            overlap=request.overlap,
+            backend=request.backend,
+        )
+        return SearchIndexResponse(**result)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Search indexing failed for {}", request.video_path)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/search/index-upload", response_model=SearchIndexResponse)
+def search_index_upload(
+    video: UploadFile = File(...),
+    chunk_duration: int = Form(30),
+    overlap: int = Form(5),
+    backend: str = Form("local"),
+) -> SearchIndexResponse:
+    """Upload a video file and index it immediately into the vector store."""
+    try:
+        validate_video_upload(video)
+        stored_path = save_uploaded_video(video.filename or "search-video.mp4", video.file)
+        result = index_video_search(
+            video_path=stored_path,
+            chunk_duration=chunk_duration,
+            overlap=overlap,
+            backend=backend,
+        )
+        return SearchIndexResponse(**result)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Search upload and index failed")
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        video.file.close()
+
+
+@router.post("/search/query", response_model=SearchQueryResponse)
+def search_query(request: SearchQueryRequest) -> SearchQueryResponse:
+    """Execute a natural language semantic search query over indexed videos."""
+    try:
+        result = search_video_text(
+            query=request.query,
+            top_k=request.top_k,
+            confidence_threshold=request.confidence_threshold,
+            backend=request.backend,
+            rerank=request.rerank,
+        )
+        return SearchQueryResponse(**result)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Search query failed for: {}", request.query)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/search/query-image", response_model=SearchQueryResponse)
+def search_query_image(
+    image: UploadFile = File(...),
+    top_k: int = Form(5),
+    confidence_threshold: float = Form(0.35),
+    backend: str = Form("local"),
+) -> SearchQueryResponse:
+    """Search indexed video footage using an uploaded query image."""
+    try:
+        stored_img_path = save_uploaded_video(f"query-{image.filename or 'image.jpg'}", image.file)
+        result = search_video_image(
+            image_path=stored_img_path,
+            top_k=top_k,
+            confidence_threshold=confidence_threshold,
+            backend=backend,
+        )
+        return SearchQueryResponse(**result)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Search image query failed")
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        image.file.close()
+
+
+@router.get("/search/stats", response_model=SearchStatsResponse)
+def search_stats(backend: str = "local") -> SearchStatsResponse:
+    """Get vector store statistics for indexed surveillance videos."""
+    result = get_search_stats(backend=backend)
+    return SearchStatsResponse(**result)
+
+
+@router.get("/search/files")
+def search_indexed_files(backend: str = "local") -> dict[str, list[str]]:
+    """Get a list of indexed video files."""
+    files = get_indexed_files_list(backend=backend)
+    return {"files": files}
+
+

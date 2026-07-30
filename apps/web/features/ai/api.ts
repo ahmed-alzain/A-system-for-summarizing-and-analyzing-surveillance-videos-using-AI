@@ -171,3 +171,127 @@ export const getCrowdCountResult = {
     return response.json();
   },
 };
+
+// ── Video Search (SentrySearch) ──
+
+export type SearchResultItem = {
+  id: string;
+  video_name: string;
+  timestamp_start: number;
+  timestamp_end: number;
+  time_range_str: string;
+  confidence_score: number;
+  score_percentage: number;
+  clip_url?: string | null;
+  clip_path?: string | null;
+  source_video_url?: string | null;
+  description?: string | null;
+};
+
+export type SearchQueryResponse = {
+  query: string;
+  total_matches: number;
+  results: SearchResultItem[];
+};
+
+export type SearchIndexResponse = {
+  message: string;
+  indexed_chunks: number;
+  indexed_files: number;
+  total_chunks: number;
+  video_name: string;
+};
+
+export type SearchStatsResponse = {
+  total_chunks: number;
+  total_files: number;
+  vector_store_path: string;
+  indexed_filenames: string[];
+};
+
+export async function searchVideoText(
+  query: string,
+  topK = 5,
+  confidenceThreshold = 0.35,
+  backend = "local",
+  model?: string,
+): Promise<SearchQueryResponse> {
+  const res = await fetch(`${API_BASE_URL}/ai/search/query`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      query,
+      top_k: topK,
+      confidence_threshold: confidenceThreshold,
+      backend,
+      ...(model && { model }),
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || "فشل البحث النصي");
+  }
+  return res.json();
+}
+
+export async function searchVideoImage(
+  imageFile: File,
+  topK = 5,
+  confidenceThreshold = 0.35,
+  backend = "local",
+  model?: string,
+): Promise<SearchQueryResponse> {
+  const formData = new FormData();
+  formData.append("image", imageFile);
+  formData.append("top_k", topK.toString());
+  formData.append("confidence_threshold", confidenceThreshold.toString());
+  formData.append("backend", backend);
+  if (model) {
+    formData.append("model", model);
+  }
+
+  const res = await fetch(`${API_BASE_URL}/ai/search/query-image`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || "فشل البحث بواسطة الصورة");
+  }
+  return res.json();
+}
+
+export async function indexVideoUpload(
+  videoFile: File,
+  chunkDuration = 30,
+  overlap = 5,
+  backend = "local",
+  model?: string,
+): Promise<SearchIndexResponse> {
+  const formData = new FormData();
+  formData.append("video", videoFile);
+  formData.append("chunk_duration", chunkDuration.toString());
+  formData.append("overlap", overlap.toString());
+  formData.append("backend", backend);
+  if (model) {
+    formData.append("model", model);
+  }
+
+  const res = await fetch(`${API_BASE_URL}/ai/search/index-upload`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || "فشلت فهرسة الفيديو");
+  }
+  return res.json();
+}
+
+export async function getSearchStats(backend = "local"): Promise<SearchStatsResponse> {
+  const res = await fetch(`${API_BASE_URL}/ai/search/stats?backend=${backend}`);
+  if (!res.ok) throw new Error("فشل جلب إحصائيات البحث");
+  return res.json();
+}
+
+

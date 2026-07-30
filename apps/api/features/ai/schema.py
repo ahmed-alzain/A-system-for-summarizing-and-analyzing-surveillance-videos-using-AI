@@ -119,3 +119,56 @@ class CrowdCountResultResponse(BaseModel):
     annotated_video_url: str | None = None
     source_video_url: str | None = None
     crowd_records: list[CrowdRecord] = Field(default_factory=list)
+
+
+# ── Search Schemas (SentrySearch) ──
+class SearchIndexRequest(BaseModel):
+    video_path: str
+    chunk_duration: int = 30
+    overlap: int = 5
+    backend: str = "local"
+
+
+class SearchIndexResponse(BaseModel):
+    message: str
+    indexed_chunks: int
+    indexed_files: int
+    total_chunks: int
+    video_name: str
+
+
+class SearchQueryRequest(BaseModel):
+    query: str
+    top_k: int = 5
+    confidence_threshold: float = 0.35
+    backend: str = "local"
+    rerank: bool = False
+
+
+
+class SearchResultItem(BaseModel):
+    id: str
+    video_name: str
+    timestamp_start: float
+    timestamp_end: float
+    time_range_str: str
+    confidence_score: float
+    score_percentage: int
+    clip_url: str | None = None
+    clip_path: str | None = None
+    source_video_url: str | None = None
+    description: str | None = None
+
+
+class SearchQueryResponse(BaseModel):
+    query: str
+    total_matches: int
+    results: list[SearchResultItem] = Field(default_factory=list)
+
+
+class SearchStatsResponse(BaseModel):
+    total_chunks: int
+    total_files: int
+    vector_store_path: str
+    indexed_filenames: list[str] = Field(default_factory=list)
+
