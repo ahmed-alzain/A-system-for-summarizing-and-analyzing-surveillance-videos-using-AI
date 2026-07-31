@@ -4690,3 +4690,134 @@ select option {
     bottom: 80px;
   }
 }
+
+/* ── Crowd Alert Styles ── */
+.notif-crowd-section {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+
+.notif-crowd-section__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #f59e0b;
+}
+
+.notif-crowd-section__icon {
+  font-size: 1rem;
+}
+
+.notif-crowd-section__clear {
+  margin-right: auto;
+  background: none;
+  border: none;
+  color: var(--accent-cyan);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 12px;
+  transition: background 0.2s ease;
+}
+
+.notif-crowd-section__clear:hover {
+  background: rgba(111, 247, 242, 0.1);
+}
+
+.notif-crowd-item {
+  position: relative;
+  padding: 12px;
+  margin: 4px 8px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.notif-crowd-item:hover {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.notif-crowd-item__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.notif-crowd-item__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.notif-crowd-item__time {
+  font-size: 0.7rem;
+  color: var(--text-soft);
+}
+
+.notif-crowd-item__details {
+  display: flex;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: var(--text-soft);
+  margin-bottom: 4px;
+}
+
+.notif-crowd-item__details strong {
+  color: #ef4444;
+  font-weight: 700;
+}
+
+.notif-crowd-item__meta {
+  display: flex;
+  gap: 12px;
+  font-size: 0.7rem;
+  color: var(--text-soft);
+  opacity: 0.8;
+}
+
+.notif-crowd-item__dismiss {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: none;
+  border: none;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 8px;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.notif-crowd-item__dismiss:hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+}
+
+.crowd-alert-active {
+  animation: crowdPulse 2s ease-in-out infinite;
+}
+
+@keyframes crowdPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+  }
+}

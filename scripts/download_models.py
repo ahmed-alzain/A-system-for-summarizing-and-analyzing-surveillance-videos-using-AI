@@ -12,7 +12,7 @@ PRETRAINED_DIR.mkdir(parents=True, exist_ok=True)
 QWEN_MODEL_DIR = PRETRAINED_DIR / "qwen"
 
 
-def download_qwen_model(model_repo_id: str = "Qwen/Qwen3-VL-Embedding-8B") -> None:
+def download_qwen_model(model_repo_id: str = "Qwen/Qwen3-VL-Embedding-2B") -> None:
     """Download Qwen model weights into the project's pretrained/qwen folder."""
     print(f"==================================================")
     print(f"🚀 بدء تحميل نموذج Qwen إلى مجلد المشروع:")
@@ -23,10 +23,19 @@ def download_qwen_model(model_repo_id: str = "Qwen/Qwen3-VL-Embedding-8B") -> No
     try:
         from huggingface_hub import snapshot_download
     except ImportError:
-        print("⚠️ مكتبة huggingface_hub غير مثبتة. تيار التثبيت...")
+        print("⚠️ مكتبة huggingface_hub غير مثبتة. جاري محاولة تثبيتها تلقائياً...")
         import subprocess
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "huggingface_hub"])
-        from huggingface_hub import snapshot_download
+        try:
+            subprocess.check_call([sys.executable, "-m", "pip", "install", "huggingface_hub"])
+            from huggingface_hub import snapshot_download
+        except Exception:
+            print("❌ تعذر تثبيت مكتبة huggingface_hub تلقائياً.")
+            print("💡 يرجى تفعيل البيئة الافتراضية الخاصة بالمشروع أولاً ثم تشغيل الأمر:")
+            print("   .\\venv311\\Scripts\\activate")
+            print("   pip install -r requirements.txt")
+            print("   أو:")
+            print("   pip install huggingface_hub")
+            sys.exit(1)
 
     QWEN_MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -39,18 +48,8 @@ def download_qwen_model(model_repo_id: str = "Qwen/Qwen3-VL-Embedding-8B") -> No
         )
         print(f"✅ تم تحميل نموذج Qwen بنجاح إلى: {QWEN_MODEL_DIR}")
     except Exception as exc:
-        print(f"⚠️ يتعذر تنزيل {model_repo_id}، جاري تجربة النموذج الخفيف Qwen2B...")
-        try:
-            snapshot_download(
-                repo_id="Qwen/Qwen3-VL-Embedding-2B",
-                local_dir=str(QWEN_MODEL_DIR),
-                local_dir_use_symlinks=False,
-                resume_download=True,
-            )
-            print(f"✅ تم تحميل نموذج Qwen2B بنجاح إلى: {QWEN_MODEL_DIR}")
-        except Exception as err:
-            print(f"❌ فشل تنزيل النموذج: {err}")
-            sys.exit(1)
+        print(f"❌ فشل تنزيل النموذج {model_repo_id}: {exc}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

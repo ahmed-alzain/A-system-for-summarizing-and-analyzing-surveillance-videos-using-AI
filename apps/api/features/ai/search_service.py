@@ -51,59 +51,92 @@ def index_video_search(
     chunk_duration: int = 30,
     overlap: int = 5,
     backend: str = "local",
-    model: str = "qwen8b",
+    model: str = "qwen2b",
 ) -> dict[str, Any]:
-    """Index a video into the SentrySearch ChromaDB vector store."""
+    """Index a video into the SentrySearch ChromaDB vector store using the exact sentrysearch workflow."""
     try:
-        video_path = Path(video_path)
+        video_path = Path(video_path).resolve()
         if not video_path.exists():
             raise HTTPException(status_code=404, detail=f"Video file not found: {video_path}")
 
         embedder = get_embedder(backend=backend, model=model)
         store = get_search_store(backend=backend)
 
-        logger.info(f"Indexing video {video_path.name} with backend={backend}...")
+        source_file = str(video_path)
+        video_name = video_path.name
 
-        chunks = chunk_video(str(video_path), chunk_duration=chunk_duration, overlap=overlap)
-        new_count = 0
+        # 1. Skip check: If all expected chunks are already indexed
+        try:
+            from apps.api.features.ai.sentrysearch.chunker import _get_video_duration, expected_chunk_spans
+            duration = _get_video_duration(source_file)
+            spans = expected_chunk_spans(duration, chunk_duration=chunk_duration, overlap=overlap)
+            if spans and all(store.has_chunk(store.make_chunk_id(source_file, s)) for s, _ in spans):
+                stats = store.get_stats()
+                skip_msg = f"Skipping (1/1): {video_name} (already indexed)"
+                print(skip_msg, flush=True)
+                logger.info(skip_msg)
+                return {
+                    "message": skip_msg,
+                    "indexed_chunks": 0,
+                    "indexed_files": 1,
+                    "total_chunks": stats["total_chunks"],
+                    "video_name": video_name,
+                }
+        except Exception:
+            pass
+
+        # 2. Chunking & Indexing
+        chunks = chunk_video(source_file, chunk_duration=chunk_duration, overlap=overlap)
         total_chunks = len(chunks)
-        logger.info(f"Video chunking complete: {total_chunks} chunks generated. Extracting embeddings on CUDA GPU...")
+        new_count = 0
 
-        for idx, chunk in enumerate(chunks):
-            chunk_path = chunk["chunk_path"]
-            start_time = float(chunk["start_time"])
-            end_time = float(chunk["end_time"])
-            source_file = chunk["source_file"]
+        for idx, chunk in enumerate(chunks, 1):
+            chunk_start = float(chunk["start_time"])
+            chunk_id = store.make_chunk_id(source_file, chunk_start)
 
-            logger.info(f"[{idx + 1}/{total_chunks}] Processing chunk window ({start_time:.0f}s -> {end_time:.0f}s)...")
-
-            if is_still_frame_chunk and is_still_frame_chunk(chunk_path):
-                logger.info(f"[{idx + 1}/{total_chunks}] Skipping still frame chunk ({start_time:.0f}s -> {end_time:.0f}s)")
+            # Skip chunk if already in ChromaDB
+            if store.has_chunk(chunk_id):
+                msg = f"Skipping chunk {idx}/{total_chunks} (already indexed)"
+                print(msg, flush=True)
+                logger.info(msg)
                 continue
 
+            chunk_path = chunk["chunk_path"]
+            if is_still_frame_chunk and is_still_frame_chunk(chunk_path):
+                msg = f"Skipping chunk {idx}/{total_chunks} (still frame)"
+                print(msg, flush=True)
+                logger.info(msg)
+                continue
+
+            log_str = f"Indexing file 1/1: {video_name} [chunk {idx}/{total_chunks}]"
+            print(log_str, flush=True)
+            logger.info(log_str)
+
             embedding = embedder.embed_video_chunk(chunk_path, verbose=False)
-            chunk_id = f"{video_path.name}_{int(start_time)}_{int(end_time)}_{idx:03d}"
 
             store.add_chunk(
                 chunk_id=chunk_id,
                 embedding=embedding,
                 source_file=source_file,
-                start_time=start_time,
-                end_time=end_time,
+                start_time=chunk_start,
+                end_time=float(chunk["end_time"]),
             )
             new_count += 1
-            logger.info(f"[{idx + 1}/{total_chunks}] Vector saved to ChromaDB index ({start_time:.0f}s -> {end_time:.0f}s).")
 
-        logger.info(f"Indexing complete! Successfully saved {new_count}/{total_chunks} chunks in ChromaDB for {video_path.name}.")
-
-        indexed_files = get_indexed_files_list(backend=backend)
+        stats = store.get_stats()
+        summary_msg = (
+            f"Indexed {new_count} new chunks from 1 files. "
+            f"Total: {stats['total_chunks']} chunks from {stats['unique_source_files']} files."
+        )
+        print(summary_msg, flush=True)
+        logger.info(summary_msg)
 
         return {
-            "message": f"Successfully indexed {video_path.name}",
+            "message": summary_msg,
             "indexed_chunks": new_count,
-            "indexed_files": len(indexed_files),
-            "total_chunks": total_chunks,
-            "video_name": video_path.name,
+            "indexed_files": 1,
+            "total_chunks": stats["total_chunks"],
+            "video_name": video_name,
         }
     except Exception as exc:
         logger.exception("Video indexing failed")
@@ -129,6 +162,18 @@ def search_video_text(
             n_results=top_k,
             verbose=False,
         )
+
+        if rerank and raw_hits:
+            try:
+                import tempfile
+                from apps.api.features.ai.sentrysearch.qwen_reranker import QwenReranker
+                from apps.api.features.ai.sentrysearch.reranker import rerank_results
+
+                reranker = QwenReranker(model_name="qwen2b").load()
+                with tempfile.TemporaryDirectory(prefix="sentrysearch_rerank_") as candidate_dir:
+                    raw_hits = rerank_results(query, raw_hits, reranker, candidate_dir=candidate_dir, verbose=False)
+            except Exception as rerank_err:
+                logger.warning(f"Rerank unavailable, falling back to embedding order: {rerank_err}")
 
         results = []
         out_clips_dir = RESULTS_DIR / "search_clips"

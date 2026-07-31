@@ -7,6 +7,7 @@ import { useCrowdCountUpload } from "../hooks";
 import { useToast } from "@/components/Toast";
 import { LiveCountBadge } from "@/components/LiveCountBadge";
 import { listCameras, createCamera, updateCamera, deleteCamera, testCameraConnection, type CameraData } from "@/lib/auth-api";
+import { useCrowdAlerts } from "@/lib/CrowdAlertContext";
 
 const steps = [
   {
@@ -159,6 +160,7 @@ export function CrowdCountingStudio() {
   const [capacityThreshold, setCapacityThreshold] = useState<string>("");
   const [capacityAlertTriggered, setCapacityAlertTriggered] = useState(false);
   const capacityAlertRef = useRef(false);
+  const { addAlert, removeActiveAlertByThreshold } = useCrowdAlerts();
 
   const [liveSource, setLiveSource] = useState<string>("0");
   const [isLiveStreaming, setIsLiveStreaming] = useState<boolean>(false);
@@ -436,13 +438,21 @@ export function CrowdCountingStudio() {
           if (threshold > 0 && count >= threshold && !capacityAlertRef.current) {
             capacityAlertRef.current = true;
             setCapacityAlertTriggered(true);
+            addAlert({
+              count,
+              threshold,
+              maxCount: data.max_count ?? 0,
+              uniqueCount: data.unique_count ?? 0,
+              source: liveSource,
+            });
             showToast(
-              `⚠️ تنبيه حشد: العدد ${count} تجاوز الحد الأقصى ${threshold}! (أعلى: ${data.max_count ?? 0}, فريد: ${data.unique_count ?? 0})`,
+              `⚠️ تنبيه حشد: العدد ${count} تجاوز الحد الأقصى ${threshold}!`,
               "error"
             );
           } else if (threshold > 0 && count < threshold && capacityAlertRef.current) {
             capacityAlertRef.current = false;
             setCapacityAlertTriggered(false);
+            removeActiveAlertByThreshold(threshold, liveSource);
           }
         }
       } catch {
@@ -451,7 +461,7 @@ export function CrowdCountingStudio() {
     }, 3000);
 
     return () => clearInterval(poll);
-  }, [isLiveStreaming, encodedSource, capacityThreshold]);
+  }, [isLiveStreaming, encodedSource, capacityThreshold, addAlert, removeActiveAlertByThreshold, liveSource]);
 
   // Defensive cleanup to turn off the webcam instantly if the page is closed or navigated away
   useEffect(() => {

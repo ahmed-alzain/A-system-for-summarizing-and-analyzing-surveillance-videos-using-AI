@@ -30,7 +30,7 @@ class QwenReranker:
 
     def __init__(
         self,
-        model_name: str = "qwen8b",
+        model_name: str = "qwen2b",
         *,
         quantize: bool | None = None,
     ):

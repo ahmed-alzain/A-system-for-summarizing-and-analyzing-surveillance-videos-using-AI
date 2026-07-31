@@ -88,7 +88,7 @@ def _get_search_reranker(
 
     reset_embedder()
     return QwenReranker(
-        model_name=model or "qwen8b",
+        model_name=model or "qwen2b",
         quantize=quantize,
     ).load()
 

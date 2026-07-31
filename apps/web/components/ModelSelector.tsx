@@ -4,7 +4,7 @@ import React from 'react';
 // Simple dropdown to select AI model
 // Adjust the model options according to the models you support in the backend.
 const MODEL_OPTIONS = [
-  { value: 'qwen8b', label: 'Qwen 8B' },
+  { value: 'qwen2b', label: 'Qwen 2B' },
   { value: 'gemini-pro', label: 'Gemini Pro' },
   { value: 'gpt-4o', label: 'GPT‑4o' },
 ];

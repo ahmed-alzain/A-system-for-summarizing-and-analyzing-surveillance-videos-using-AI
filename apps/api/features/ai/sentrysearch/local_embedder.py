@@ -190,8 +190,8 @@ def normalize_model_key(model: str) -> str:
 
 
 def detect_default_model() -> str:
-    """Return default model alias (qwen8b)."""
-    return "qwen8b"
+    """Return default model alias (qwen2b)."""
+    return "qwen2b"
 
 
 def _cpu_fallback_warning() -> str:
@@ -228,7 +228,7 @@ class LocalEmbedder(BaseEmbedder):
 
     def __init__(
         self,
-        model_name: str = "qwen8b",
+        model_name: str = "qwen2b",
         dimensions: int = 768,
         quantize: bool | None = None,
     ):

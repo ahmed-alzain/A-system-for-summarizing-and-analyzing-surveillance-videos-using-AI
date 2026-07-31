@@ -8,7 +8,7 @@ type ModelContextType = {
 const ModelContext = createContext<ModelContextType | undefined>(undefined);
 
 export const ModelProvider = ({ children }: { children: ReactNode }) => {
-  const [model, setModel] = useState<string>("qwen8b"); // default model
+  const [model, setModel] = useState<string>("qwen2b"); // default model
   return (
     <ModelContext.Provider value={{ model, setModel }}>
       {children}

@@ -21,6 +21,7 @@ import {
 
 import { useAuth } from "@/lib/AuthContext";
 import { useNotifications } from "@/lib/notifications";
+import { useCrowdAlerts } from "@/lib/CrowdAlertContext";
 import { ThemeToggle } from "./ThemeToggle";
 
 const navigation = [
@@ -41,6 +42,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { user, logout, loading } = useAuth();
   const { status: wsStatus, unreadCount, connect, disconnect } = useNotifications();
+  const { alerts: crowdAlerts, unreadAlerts, markAllRead: markCrowdRead, removeAlert } = useCrowdAlerts();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
@@ -124,8 +126,8 @@ export function SiteHeader() {
                   title="الإشعارات"
                 >
                   <Bell size={18} />
-                  {unreadCount > 0 && (
-                    <span className="notif-badge">{unreadCount > 9 ? "9+" : unreadCount}</span>
+                  {(unreadCount > 0 || unreadAlerts.length > 0) && (
+                    <span className="notif-badge">{unreadCount + unreadAlerts.length > 9 ? "9+" : unreadCount + unreadAlerts.length}</span>
                   )}
                 </button>
                 {notifOpen && (
@@ -147,10 +149,51 @@ export function SiteHeader() {
                       </span>
                     </div>
                     <div className="notif-dropdown__list">
-                      {unreadCount === 0 ? (
+                      {unreadAlerts.length > 0 && (
+                        <div className="notif-crowd-section">
+                          <div className="notif-crowd-section__header">
+                            <span className="notif-crowd-section__icon">⚠️</span>
+                            <span>تنبيهات الحشد</span>
+                            <button
+                              className="notif-crowd-section__clear"
+                              onClick={(e) => { e.stopPropagation(); markCrowdRead(); }}
+                            >
+                              تعليم كمقروء
+                            </button>
+                          </div>
+                          {unreadAlerts.map((alert) => (
+                            <div key={alert.id} className="notif-crowd-item" onClick={(e) => e.stopPropagation()}>
+                              <div className="notif-crowd-item__header">
+                                <span className="notif-crowd-item__badge">⚠️ تجاوز</span>
+                                <span className="notif-crowd-item__time">
+                                  {alert.timestamp.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              </div>
+                              <div className="notif-crowd-item__details">
+                                <span>العدد الحالي: <strong>{alert.count}</strong></span>
+                                <span>الحد الأقصى: <strong>{alert.threshold}</strong></span>
+                              </div>
+                              <div className="notif-crowd-item__meta">
+                                <span>أعلى عدد: {alert.maxCount}</span>
+                                <span>فريد: {alert.uniqueCount}</span>
+                              </div>
+                              <button
+                                className="notif-crowd-item__dismiss"
+                                onClick={(e) => { e.stopPropagation(); removeAlert(alert.id); }}
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {crowdAlerts.length === 0 && unreadCount === 0 && (
                         <p className="notif-empty">لا توجد إشعارات جديدة</p>
-                      ) : (
-                        <p className="notif-empty">{unreadCount} إشعار غير مقروء</p>
+                      )}
+                      {unreadCount > 0 && (
+                        <p className="notif-empty" style={{ marginTop: unreadAlerts.length > 0 ? 8 : 0 }}>
+                          {unreadCount} إشعار غير مقروء
+                        </p>
                       )}
                     </div>
                   </div>
