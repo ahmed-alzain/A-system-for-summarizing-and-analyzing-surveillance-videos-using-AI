@@ -43,3 +43,6 @@ pretrained/
 
 #agents
 .agents/*
+
+data/uploads/*
+data/vectordb/*
