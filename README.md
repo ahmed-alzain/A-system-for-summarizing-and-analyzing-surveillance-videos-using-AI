@@ -219,10 +219,7 @@ SURVEILLANCE_API_KEY=your-secret-key
    ```bash
    pip install -r requirements.txt
    ```
-5. قم بتنزيل أوزان نموذج Qwen محلياً إلى مجلد `pretrained/`:
-   ```bash
-   python scripts/download_models.py
-   ```
+5. قم بتأكيد وجود أوزان النماذج داخل مجلد `pretrained/` (مثل أوزان `pretrained/vlm` ونموذج `pretrained/bytetrack_m_mot17.pth.tar`).
 6. شغّل خادم FastAPI:
    ```bash
    uvicorn apps.api.app.main:app --reload

@@ -51,7 +51,7 @@ def index_video_search(
     chunk_duration: int = 30,
     overlap: int = 5,
     backend: str = "local",
-    model: str = "qwen2b",
+    model: str = "vlm",
 ) -> dict[str, Any]:
     """Index a video into the SentrySearch ChromaDB vector store using the exact sentrysearch workflow."""
     try:
@@ -169,7 +169,7 @@ def search_video_text(
                 from apps.api.features.ai.sentrysearch.qwen_reranker import QwenReranker
                 from apps.api.features.ai.sentrysearch.reranker import rerank_results
 
-                reranker = QwenReranker(model_name="qwen2b").load()
+                reranker = QwenReranker(model_name="vlm").load()
                 with tempfile.TemporaryDirectory(prefix="sentrysearch_rerank_") as candidate_dir:
                     raw_hits = rerank_results(query, raw_hits, reranker, candidate_dir=candidate_dir, verbose=False)
             except Exception as rerank_err:

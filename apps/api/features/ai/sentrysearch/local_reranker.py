@@ -1,4 +1,4 @@
-"""Local Qwen3-VL Instruct reranker."""
+"""Local VLM Instruct reranker."""
 
 from __future__ import annotations
 
@@ -18,19 +18,20 @@ from .reranker import RerankScore, build_rerank_prompt, parse_rerank_response
 
 
 RERANK_MODEL_ALIASES: dict[str, str] = {
-    "qwen8b": "Qwen/Qwen3-VL-8B-Instruct",
-    "qwen2b": "Qwen/Qwen3-VL-2B-Instruct",
+    "vlm": "vlm",
+    "vlm2b": "vlm2b",
+    "vlm8b": "vlm8b",
 }
 MAX_NEW_TOKENS = 128
-QWEN3_IMAGE_PATCH_SIZE = 16
+VLM_IMAGE_PATCH_SIZE = 16
 
 
-class QwenReranker:
-    """Local Qwen3-VL Instruct reranker for candidate video clips."""
+class LocalReranker:
+    """Local VLM Instruct reranker for candidate video clips."""
 
     def __init__(
         self,
-        model_name: str = "qwen2b",
+        model_name: str = "vlm",
         *,
         quantize: bool | None = None,
     ):
@@ -45,7 +46,6 @@ class QwenReranker:
         self._load_model()
         return self
 
-
     def _load_model(self) -> None:
         if self._model is not None:
             return
@@ -54,16 +54,24 @@ class QwenReranker:
 
         try:
             import torch
-            from transformers.models.qwen3_vl.modeling_qwen3_vl import (
-                Qwen3VLForConditionalGeneration,
-            )
-            from transformers.models.qwen3_vl.processing_qwen3_vl import (
-                Qwen3VLProcessor,
-            )
+            try:
+                from transformers.models.qwen3_vl.modeling_qwen3_vl import (
+                    Qwen3VLForConditionalGeneration,
+                )
+                from transformers.models.qwen3_vl.processing_qwen3_vl import (
+                    Qwen3VLProcessor,
+                )
+            except ImportError:
+                try:
+                    from transformers import Qwen2_5_VLForConditionalGeneration as Qwen3VLForConditionalGeneration
+                    from transformers import AutoProcessor as Qwen3VLProcessor
+                except ImportError:
+                    from transformers import Qwen2VLForConditionalGeneration as Qwen3VLForConditionalGeneration
+                    from transformers import AutoProcessor as Qwen3VLProcessor
             from qwen_vl_utils import process_vision_info
         except ImportError as e:
             raise LocalModelError(
-                f"Missing dependencies for local Qwen rerank: {e}\n\n"
+                f"Missing dependencies for local VLM rerank: {e}\n\n"
                 "Install with: uv tool install \".[local]\"\n"
                 "For 4-bit quantization: uv tool install \".[local-quantized]\""
             ) from e
@@ -230,7 +238,7 @@ class QwenReranker:
             process_vision_info,
             conversation,
             clip,
-            image_patch_size=QWEN3_IMAGE_PATCH_SIZE,
+            image_patch_size=VLM_IMAGE_PATCH_SIZE,
         )
 
         inputs = self._processor(
@@ -278,3 +286,7 @@ class QwenReranker:
                 file=sys.stderr,
             )
         return score
+
+
+# Backward-compatibility alias
+QwenReranker = LocalReranker

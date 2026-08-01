@@ -1,8 +1,6 @@
-"""Local video/text embedding using Qwen3-VL-Embedding.
+"""Local video/text embedding using Sentry Vision Language Model (VLM).
 
-Uses the Qwen3VLForEmbedding model class adapted from the official
-Qwen3-VL-Embedding repository (Apache 2.0 license).
-Source: https://github.com/QwenLM/Qwen3-VL-Embedding
+Uses the local VLM neural model for feature extraction and search embedding.
 """
 
 import os
@@ -24,19 +22,23 @@ _SUPPORTED_TORCH_MAJOR_MINOR = (2, 4)
 _SUPPORTED_TORCHVISION_MAJOR_MINOR = (0, 19)
 
 _REPO_ROOT = Path(__file__).resolve().parents[5]
-_DEFAULT_QWEN_PRETRAINED_DIR = _REPO_ROOT / "pretrained" / "qwen"
-_QWEN_MODEL_DIR = Path(
-    os.environ.get("SURVEILLANCE_QWEN_MODEL_DIR", str(_DEFAULT_QWEN_PRETRAINED_DIR))
+_PRETRAINED_DIR = _REPO_ROOT / "pretrained"
+_DEFAULT_VLM_PRETRAINED_DIR = _PRETRAINED_DIR / "vlm"
+
+_VLM_MODEL_DIR = Path(
+    os.environ.get("SURVEILLANCE_VLM_MODEL_DIR", str(_DEFAULT_VLM_PRETRAINED_DIR))
 )
 
 
-# Short aliases → full HuggingFace model IDs
+# Short aliases → full local model directory or HuggingFace model IDs
 MODEL_ALIASES: dict[str, str] = {
-    "qwen8b": str(_QWEN_MODEL_DIR),
-    "qwen2b": str(_QWEN_MODEL_DIR),
+    "vlm": str(_VLM_MODEL_DIR),
+    "vlm2b": str(_VLM_MODEL_DIR),
+    "vlm8b": str(_VLM_MODEL_DIR),
+    "sentry_vlm": str(_VLM_MODEL_DIR),
 }
 
-# Reverse lookup: full HuggingFace ID → short alias
+# Reverse lookup: full model path ID → short alias
 _REVERSE_ALIASES: dict[str, str] = {v: k for k, v in MODEL_ALIASES.items()}
 
 
@@ -80,7 +82,7 @@ def _validate_local_torch_stack() -> None:
         "Warning: untested local PyTorch stack detected: "
         f"torch=={torch_version}, torchvision=={torchvision_version}. "
         "This project is tested with torch 2.4.x and torchvision 0.19.x. "
-        "If local Qwen model loading fails with DTensor or another PyTorch "
+        "If local VLM model loading fails with DTensor or another PyTorch "
         "compatibility error, reinstall a matching pair such as "
         "torch==2.4.1 and torchvision==0.19.1.",
         file=sys.stderr,
@@ -190,8 +192,8 @@ def normalize_model_key(model: str) -> str:
 
 
 def detect_default_model() -> str:
-    """Return default model alias (qwen2b)."""
-    return "qwen2b"
+    """Return default model alias (vlm)."""
+    return "vlm"
 
 
 def _cpu_fallback_warning() -> str:
@@ -205,7 +207,7 @@ def _cpu_fallback_warning() -> str:
 
 
 def _resolve_local_pretrained_path(model_alias_or_name: str) -> str:
-    """Resolve Qwen model alias to local pretrained folder or HuggingFace ID."""
+    """Resolve VLM model alias to local pretrained folder or HuggingFace ID."""
     # 1️⃣ Normalize the name for alias lookup
     name_lower = model_alias_or_name.lower()
     alias_path = MODEL_ALIASES.get(name_lower)
@@ -219,16 +221,20 @@ def _resolve_local_pretrained_path(model_alias_or_name: str) -> str:
     if cand.exists() and (cand / "config.json").exists():
         return str(cand.resolve())
 
-    # 3️⃣ Fallback to the original identifier (could be a HuggingFace hub ID)
+    # 3️⃣ Check default pretrained directory (_DEFAULT_VLM_PRETRAINED_DIR)
+    if _DEFAULT_VLM_PRETRAINED_DIR.exists() and (_DEFAULT_VLM_PRETRAINED_DIR / "config.json").exists():
+        return str(_DEFAULT_VLM_PRETRAINED_DIR.resolve())
+
+    # 4️⃣ Fallback to the original identifier (could be a HuggingFace hub ID)
     return model_alias_or_name
 
 
 class LocalEmbedder(BaseEmbedder):
-    """Qwen3-VL-Embedding backend (local GPU inference)."""
+    """Local VLM Embedding backend (local GPU inference)."""
 
     def __init__(
         self,
-        model_name: str = "qwen2b",
+        model_name: str = "vlm",
         dimensions: int = 768,
         quantize: bool | None = None,
     ):

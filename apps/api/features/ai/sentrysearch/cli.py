@@ -84,11 +84,11 @@ def _get_search_reranker(
     quantize: bool | None,
 ):
     from .embedder import reset_embedder
-    from .qwen_reranker import QwenReranker
+    from .local_reranker import LocalReranker
 
     reset_embedder()
-    return QwenReranker(
-        model_name=model or "qwen2b",
+    return LocalReranker(
+        model_name=model or "vlm",
         quantize=quantize,
     ).load()
 
@@ -295,7 +295,7 @@ def cli():
 @click.option("--backend", type=click.Choice(_BACKEND_CHOICES), default=None,
               help="Embedding backend (default: local).")
 @click.option("--model", default=None, show_default=False,
-              help="Model for local backend: qwen8b, qwen2b, or HuggingFace ID "
+              help="Model for local backend: vlm, vlm2b, vlm8b, or HuggingFace ID "
                    "(default: auto-detect from hardware). Implies --backend local.")
 @click.option("--quantize/--no-quantize", default=None,
               help="Enable/disable 4-bit quantization for local backend (default: auto-detect).")
@@ -528,7 +528,7 @@ def index(directory, chunk_duration, overlap, preprocess, target_resolution,
 @click.option("--backend", type=click.Choice(_BACKEND_CHOICES), default=None,
               help="Embedding backend (auto-detected from index if omitted).")
 @click.option("--model", default=None, show_default=False,
-              help="Model for local backend: qwen8b, qwen2b, or HuggingFace ID "
+              help="Model for local backend: vlm, vlm2b, vlm8b, or HuggingFace ID "
                    "(default: auto-detect from index).")
 @click.option("--quantize/--no-quantize", default=None,
               help="Enable/disable 4-bit quantization for local backend (default: auto-detect).")

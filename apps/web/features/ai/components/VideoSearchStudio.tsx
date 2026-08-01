@@ -308,9 +308,9 @@ export function VideoSearchStudio() {
                 className="search-input"
                 style={{ width: "auto", padding: "6px 12px", fontSize: "0.85rem" }}
               >
-                <option value="local">PyTorch Qwen Local (CUDA 13.0 - محلي)</option>
+                <option value="local">Local VLM Engine (CUDA 13.0 - محلي)</option>
                 <option value="gemini">Google Gemini API (سحابي)</option>
-                <option value="qwen-cloud">Alibaba DashScope (Qwen Cloud)</option>
+                <option value="qwen-cloud">DashScope Cloud VLM</option>
               </select>
             </div>
             <ModelSelector />

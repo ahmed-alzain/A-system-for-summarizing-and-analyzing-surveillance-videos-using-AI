@@ -57,12 +57,12 @@ def detect_index(db_path: str | Path | None = None) -> tuple[str | None, str | N
                     model = name.removeprefix("dashcam_chunks_local_")
                 return "local", model
 
-    # Legacy local collection (no model suffix) — treat as qwen8b
+    # Legacy local collection (no model suffix) — treat as vlm
     if "dashcam_chunks_local" in existing:
         col = client.get_collection("dashcam_chunks_local")
         if col.count() > 0:
             meta = col.metadata or {}
-            return "local", meta.get("embedding_model", "qwen8b")
+            return "local", meta.get("embedding_model", "vlm")
 
     return None, None
 
