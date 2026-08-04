@@ -125,7 +125,7 @@ class CrowdCountResultResponse(BaseModel):
 class SearchIndexRequest(BaseModel):
     video_path: str
     chunk_duration: int = 30
-    overlap: int = 5
+    overlap: int = 10
     backend: str = "local"
 
 
@@ -139,10 +139,11 @@ class SearchIndexResponse(BaseModel):
 
 class SearchQueryRequest(BaseModel):
     query: str
-    top_k: int = 5
+    top_k: int = 10
     confidence_threshold: float = 0.35
     backend: str = "local"
-    rerank: bool = False
+    rerank: bool = True
+    source_video_name: str | None = None
 
 
 
@@ -158,6 +159,10 @@ class SearchResultItem(BaseModel):
     clip_path: str | None = None
     source_video_url: str | None = None
     description: str | None = None
+    yolo_detected_people: int | None = None
+    yolo_unique_tracks: int | None = None
+    yolo_moving_tracks: int | None = None
+    yolo_confidence: float | None = None
 
 
 class SearchQueryResponse(BaseModel):

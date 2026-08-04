@@ -328,8 +328,9 @@ def search_index(request: SearchIndexRequest) -> SearchIndexResponse:
 def search_index_upload(
     video: UploadFile = File(...),
     chunk_duration: int = Form(30),
-    overlap: int = Form(5),
+    overlap: int = Form(10),
     backend: str = Form("local"),
+    model: str = Form("vlm"),
 ) -> SearchIndexResponse:
     """Upload a video file and index it immediately into the vector store."""
     try:
@@ -340,12 +341,50 @@ def search_index_upload(
             chunk_duration=chunk_duration,
             overlap=overlap,
             backend=backend,
+            model=model,
         )
         return SearchIndexResponse(**result)
     except HTTPException:
         raise
     except Exception as exc:
         logger.exception("Search upload and index failed")
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        video.file.close()
+
+
+@router.post("/search/index-upload/async")
+def search_index_upload_async(
+    video: UploadFile = File(...),
+    chunk_duration: int = Form(30),
+    overlap: int = Form(10),
+    backend: str = Form("local"),
+    model: str = Form("vlm"),
+) -> dict[str, Any]:
+    """Upload a video and submit an async indexing job for progress polling."""
+    try:
+        validate_video_upload(video)
+        stored_path = save_uploaded_video(video.filename or "search-video.mp4", video.file)
+
+        from apps.api.workers.local_task_manager import submit_task
+
+        task_id = submit_task(
+            index_video_search,
+            video_path=stored_path,
+            chunk_duration=chunk_duration,
+            overlap=overlap,
+            backend=backend,
+            model=model,
+        )
+        return {
+            "task_id": task_id,
+            "status": "submitted",
+            "detail": "Task submitted to background thread. Poll GET /ai/tasks/{task_id} for progress.",
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Search async upload and index failed")
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:
         video.file.close()
@@ -361,6 +400,7 @@ def search_query(request: SearchQueryRequest) -> SearchQueryResponse:
             confidence_threshold=request.confidence_threshold,
             backend=request.backend,
             rerank=request.rerank,
+            source_video_name=request.source_video_name,
         )
         return SearchQueryResponse(**result)
     except HTTPException:
@@ -373,9 +413,10 @@ def search_query(request: SearchQueryRequest) -> SearchQueryResponse:
 @router.post("/search/query-image", response_model=SearchQueryResponse)
 def search_query_image(
     image: UploadFile = File(...),
-    top_k: int = Form(5),
+    top_k: int = Form(10),
     confidence_threshold: float = Form(0.35),
     backend: str = Form("local"),
+    source_video_name: str | None = Form(None),
 ) -> SearchQueryResponse:
     """Search indexed video footage using an uploaded query image."""
     try:
@@ -385,6 +426,7 @@ def search_query_image(
             top_k=top_k,
             confidence_threshold=confidence_threshold,
             backend=backend,
+            source_video_name=source_video_name,
         )
         return SearchQueryResponse(**result)
     except HTTPException:

@@ -24,6 +24,7 @@ _SUPPORTED_TORCHVISION_MAJOR_MINOR = (0, 19)
 _REPO_ROOT = Path(__file__).resolve().parents[5]
 _PRETRAINED_DIR = _REPO_ROOT / "pretrained"
 _DEFAULT_VLM_PRETRAINED_DIR = _PRETRAINED_DIR / "vlm"
+_LEGACY_QWEN_PRETRAINED_DIR = _PRETRAINED_DIR / "qwen"
 
 _VLM_MODEL_DIR = Path(
     os.environ.get("SURVEILLANCE_VLM_MODEL_DIR", str(_DEFAULT_VLM_PRETRAINED_DIR))
@@ -98,31 +99,48 @@ def _sample_video_fast(
     *,
     target_fps: float = 0.5,
     max_frames: int = 12,
+    start_time: float | None = None,
+    end_time: float | None = None,
 ):
     """Ultra-fast OpenCV video reader to bypass slow torchvision CPU decoding."""
     import cv2
-    import numpy as np
-    import torch
 
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         raise LocalModelError(f"Cannot open video: {video_path}")
 
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     fps = cap.get(cv2.CAP_PROP_FPS) or 29.97
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     if total_frames <= 0:
         total_frames = 900
 
-    nframes = min(total_frames, max_frames)
+    start_frame = 0
+    end_frame = max(total_frames - 1, 0)
+    if start_time is not None:
+        start_frame = max(0, int(start_time * fps))
+    if end_time is not None:
+        end_frame = min(end_frame, max(start_frame, int(end_time * fps)))
+
+    span_frame_count = max(1, end_frame - start_frame + 1)
+    target_frame_count = max(1, int((end_time - start_time) * target_fps)) if (
+        start_time is not None and end_time is not None and end_time > start_time
+    ) else max_frames
+    nframes = min(span_frame_count, max_frames, max(1, target_frame_count))
     if nframes <= 1:
-        indices = [0]
+        indices = [start_frame]
     else:
-        indices = [int(i * (total_frames - 1) / (nframes - 1)) for i in range(nframes)]
+        indices = [
+            start_frame + int(i * (span_frame_count - 1) / (nframes - 1))
+            for i in range(nframes)
+        ]
 
     frames = []
     target_set = set(indices)
     max_idx = indices[-1] if indices else 0
-    curr_frame = 0
+    curr_frame = start_frame
+
+    if start_frame > 0:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
 
     while cap.isOpened() and curr_frame <= max_idx:
         ret, frame = cap.read()
@@ -143,11 +161,38 @@ def _sample_video_fast(
     video_metadata = {
         "fps": fps,
         "frames_indices": indices,
-        "total_num_frames": total_frames,
+        "total_num_frames": span_frame_count,
         "video_backend": "opencv-fast",
     }
     video_kwargs = {"do_sample_frames": False}
     return [video], [video_metadata], video_kwargs
+
+
+def is_still_video_span(
+    video_path: str | Path,
+    start_time: float,
+    end_time: float,
+    threshold: float = 0.98,
+) -> bool:
+    """Detect mostly static spans directly from the source video without chunk extraction."""
+    try:
+        videos, _video_metadata, _video_kwargs = _sample_video_fast(
+            Path(video_path),
+            target_fps=0.5,
+            max_frames=3,
+            start_time=start_time,
+            end_time=end_time,
+        )
+        frames = videos[0]
+        if len(frames) < 3:
+            return False
+
+        import cv2
+        diff1 = float(cv2.absdiff(frames[0], frames[1]).mean())
+        diff2 = float(cv2.absdiff(frames[1], frames[2]).mean())
+        return diff1 < 1.2 and diff2 < 1.2
+    except Exception:
+        return False
 
 
 def _prepare_video_inputs(
@@ -208,22 +253,31 @@ def _cpu_fallback_warning() -> str:
 
 def _resolve_local_pretrained_path(model_alias_or_name: str) -> str:
     """Resolve VLM model alias to local pretrained folder or HuggingFace ID."""
+    def _is_valid_model_dir(path: Path) -> bool:
+        return (
+            path.exists()
+            and path.is_dir()
+            and (path / "config.json").exists()
+            and (path / "preprocessor_config.json").exists()
+        )
+
     # 1️⃣ Normalize the name for alias lookup
     name_lower = model_alias_or_name.lower()
     alias_path = MODEL_ALIASES.get(name_lower)
     if alias_path:
         cand = Path(alias_path)
-        if cand.exists() and (cand / "config.json").exists():
+        if _is_valid_model_dir(cand):
             return str(cand.resolve())
 
     # 2️⃣ If the user supplied an absolute/relative path directly
     cand = Path(model_alias_or_name)
-    if cand.exists() and (cand / "config.json").exists():
+    if _is_valid_model_dir(cand):
         return str(cand.resolve())
 
-    # 3️⃣ Check default pretrained directory (_DEFAULT_VLM_PRETRAINED_DIR)
-    if _DEFAULT_VLM_PRETRAINED_DIR.exists() and (_DEFAULT_VLM_PRETRAINED_DIR / "config.json").exists():
-        return str(_DEFAULT_VLM_PRETRAINED_DIR.resolve())
+    # 3️⃣ Check known local pretrained directories.
+    for known_dir in (_DEFAULT_VLM_PRETRAINED_DIR, _LEGACY_QWEN_PRETRAINED_DIR):
+        if _is_valid_model_dir(known_dir):
+            return str(known_dir.resolve())
 
     # 4️⃣ Fallback to the original identifier (could be a HuggingFace hub ID)
     return model_alias_or_name
@@ -457,23 +511,19 @@ class LocalEmbedder(BaseEmbedder):
             truncated = truncated / norm
         return truncated.cpu().float().tolist()
 
-    def embed_video_chunk(self, chunk_path: str | Path, verbose: bool = False) -> list[float]:
-        self._load_model()
-
+    def _embed_prepared_video(
+        self,
+        *,
+        prompt_video_value: str,
+        video_path_for_sampling: Path,
+        verbose: bool = False,
+        start_time: float | None = None,
+        end_time: float | None = None,
+    ) -> list[float]:
         import torch
         import torch.nn.functional as F
-        from qwen_vl_utils import process_vision_info
-
-        chunk_path = Path(chunk_path)
-        if not chunk_path.exists():
-            raise LocalModelError(f"Chunk file not found: {chunk_path}")
-
-        if verbose:
-            size_kb = os.path.getsize(chunk_path) / 1024
-            print(f"    [verbose] embedding {size_kb:.0f}KB chunk locally", file=sys.stderr)
 
         t0 = time.monotonic()
-
         conversation = [
             {
                 "role": "system",
@@ -484,7 +534,7 @@ class LocalEmbedder(BaseEmbedder):
                 "content": [
                     {
                         "type": "video",
-                        "video": str(chunk_path.resolve()),
+                        "video": prompt_video_value,
                         "fps": 0.5,
                         "max_frames": 12,
                         "max_pixels": 360 * 360,
@@ -497,15 +547,16 @@ class LocalEmbedder(BaseEmbedder):
             conversation, tokenize=False, add_generation_prompt=True,
         )
 
-        images, videos, video_metadata, video_kwargs = _prepare_video_inputs(
-            process_vision_info,
-            conversation,
-            chunk_path,
+        videos, video_metadata, video_kwargs = _sample_video_fast(
+            video_path_for_sampling,
+            target_fps=0.5,
+            max_frames=12,
+            start_time=start_time,
+            end_time=end_time,
         )
-
         inputs = self._processor(
             text=[text],
-            images=images,
+            images=None,
             videos=videos,
             video_metadata=video_metadata,
             return_tensors="pt",
@@ -524,15 +575,56 @@ class LocalEmbedder(BaseEmbedder):
 
         result = self._truncate_and_normalize(embeddings[0], self._dimensions)
         elapsed = time.monotonic() - t0
-
         if verbose:
             print(
                 f"    [verbose] dims={len(result)}, "
                 f"inference_time={elapsed:.2f}s",
                 file=sys.stderr,
             )
-
         return result
+
+    def embed_video_chunk(self, chunk_path: str | Path, verbose: bool = False) -> list[float]:
+        self._load_model()
+
+        chunk_path = Path(chunk_path)
+        if not chunk_path.exists():
+            raise LocalModelError(f"Chunk file not found: {chunk_path}")
+
+        if verbose:
+            size_kb = os.path.getsize(chunk_path) / 1024
+            print(f"    [verbose] embedding {size_kb:.0f}KB chunk locally", file=sys.stderr)
+        return self._embed_prepared_video(
+            prompt_video_value=str(chunk_path.resolve()),
+            video_path_for_sampling=chunk_path,
+            verbose=verbose,
+        )
+
+    def embed_video_span(
+        self,
+        source_path: str | Path,
+        start_time: float,
+        end_time: float,
+        verbose: bool = False,
+    ) -> list[float]:
+        """Embed a time span directly from the source video without creating a temp chunk file."""
+        self._load_model()
+        source_path = Path(source_path)
+        if not source_path.exists():
+            raise LocalModelError(f"Video file not found: {source_path}")
+
+        if verbose:
+            print(
+                f"    [verbose] embedding span {start_time:.2f}s-{end_time:.2f}s locally",
+                file=sys.stderr,
+            )
+
+        return self._embed_prepared_video(
+            prompt_video_value=str(source_path.resolve()),
+            video_path_for_sampling=source_path,
+            verbose=verbose,
+            start_time=start_time,
+            end_time=end_time,
+        )
 
     def embed_query(self, query_text: str, verbose: bool = False) -> list[float]:
         self._load_model()

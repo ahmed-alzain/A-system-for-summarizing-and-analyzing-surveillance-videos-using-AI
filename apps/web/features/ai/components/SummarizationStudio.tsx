@@ -121,7 +121,7 @@ export function SummarizationStudio() {
         taskId,
         onProgress,
         abortRef.current.signal,
-      );
+      ) as SummarizeVideoResult;
 
       setResult(finalResult);
       setProgress(100);

@@ -201,9 +201,13 @@ class SentryStore:
         query_embedding: list[float],
         n_results: int = 5,
         include_embeddings: bool = False,
+        source_file: str | None = None,
     ) -> list[dict]:
         """Return top N results with distances and metadata."""
-        count = self._collection.count()
+        where = {"source_file": source_file} if source_file else None
+        count = self._collection.count() if where is None else len(
+            self._collection.get(where=where, include=[]).get("ids", [])
+        )
         if count == 0:
             return []
 
@@ -215,6 +219,7 @@ class SentryStore:
             query_embeddings=[query_embedding],
             n_results=min(n_results, count),
             include=include,
+            where=where,
         )
 
         hits = []

@@ -4,10 +4,12 @@ import { useState, useEffect, type FormEvent, type ChangeEvent, type DragEvent }
 import {
   searchVideoText,
   searchVideoImage,
-  indexVideoUpload,
+  submitSearchIndexAsync,
   getSearchStats,
+  pollTaskStatus,
   toAbsoluteMediaUrl,
   type SearchResultItem,
+  type SearchIndexResponse,
   type SearchStatsResponse,
 } from "../api";
 import { useModel } from "@/lib/ModelContext";
@@ -60,7 +62,7 @@ export function VideoSearchStudio() {
       const data = await getSearchStats(backend);
       setStats(data);
       if (data.indexed_filenames && data.indexed_filenames.length > 0 && !videoFileName) {
-        setVideoFileName(data.indexed_filenames[0]);
+        setVideoFileName(data.indexed_filenames[data.indexed_filenames.length - 1]);
         setIsAnalyzed(true);
         setAnalysisStatsMsg(`توجد ${data.total_chunks} شريحة مفهرسة جاهزة للبحث.`);
       }
@@ -118,38 +120,27 @@ export function VideoSearchStudio() {
     setIsAnalyzing(true);
     setAnalysisError(null);
     setAnalysisStatsMsg(null);
-    setProgress(5);
-    setStage("جارٍ تجهيز ملف الفيديو والتحقق من الصيغة...");
-
-    // Smooth progress timer up to 98%
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev < 30) {
-          setStage("جارٍ تجهيز شُرائح الفيديو (OpenCV Keyframes)...");
-          return prev + 5;
-        } else if (prev < 75) {
-          setStage("جارٍ استخلاص المتجهات الدلالية (PyTorch CUDA FP16)...");
-          return prev + 3;
-        } else if (prev < 98) {
-          setStage("جارٍ حفظ الفهرس في قاعدة البيانات المتجهية (ChromaDB)...");
-          return prev + 1;
-        }
-        return prev;
-      });
-    }, 200);
+    setProgress(0);
+    setStage("جارٍ رفع الفيديو وبدء الفهرسة...");
 
     try {
-      const res = await indexVideoUpload(videoFile, 30, 5, backend, model);
-      clearInterval(interval);
+      const taskId = await submitSearchIndexAsync(videoFile, 30, 10, backend, model);
+      const res = await pollTaskStatus(
+        taskId,
+        (pct, stg) => {
+          setProgress(pct);
+          setStage(stg);
+        },
+      ) as SearchIndexResponse;
       setProgress(100);
       setStage("اكتملت الفهرسة بنجاح!");
+      setVideoFileName(res.video_name);
       setIsAnalyzed(true);
       setAnalysisStatsMsg(
         `تمت فهرسة الفيديو بنجاح! تم حفظ ${res.indexed_chunks} شريحة ومتجهات دلالية. يمكنك الآن كتابة وصفك والبحث مباشرة.`
       );
       fetchStats();
     } catch (err: any) {
-      clearInterval(interval);
       setProgress(0);
       setStage("");
       setAnalysisError(err?.message || "فشلت عملية تحليل وفهرسة الفيديو.");
@@ -178,9 +169,9 @@ export function VideoSearchStudio() {
     try {
       let res;
       if (searchMode === "text") {
-        res = await searchVideoText(query, 5, confidence, backend, model);
+        res = await searchVideoText(query, 10, confidence, backend, model, videoFileName || undefined, true);
       } else {
-        res = await searchVideoImage(queryImage!, 5, confidence, backend, model);
+        res = await searchVideoImage(queryImage!, 10, confidence, backend, model, videoFileName || undefined);
       }
       setSearchResults(res.results || []);
       setHasSearched(true);

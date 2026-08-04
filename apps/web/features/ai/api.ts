@@ -31,7 +31,7 @@ export type TaskStatusResponse = {
   progress: number;
   stage: string;
   ready: boolean;
-  result?: SummarizeVideoResult;
+  result?: unknown;
   error?: string;
 };
 
@@ -67,7 +67,7 @@ export async function pollTaskStatus(
   taskId: string,
   onProgress: (percent: number, stage: string) => void,
   signal?: AbortSignal,
-): Promise<SummarizeVideoResult> {
+): Promise<unknown> {
   while (true) {
     if (signal?.aborted) throw new Error("تم إلغاء الطلب");
 
@@ -100,6 +100,34 @@ export async function pollTaskStatus(
 
     await new Promise((r) => setTimeout(r, pollInterval));
   }
+}
+
+export async function submitSearchIndexAsync(
+  file: File,
+  chunkDuration = 30,
+  overlap = 10,
+  backend = "local",
+  model?: string,
+): Promise<string> {
+  const formData = new FormData();
+  formData.append("video", file);
+  formData.append("chunk_duration", chunkDuration.toString());
+  formData.append("overlap", overlap.toString());
+  formData.append("backend", backend);
+  if (model) {
+    formData.append("model", model);
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/ai/search/index-upload/async`,
+    { method: "POST", body: formData },
+  );
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || "فشل رفع الفيديو للفهرسة");
+  }
+  const data = await response.json();
+  return data.task_id as string;
 }
 
 /** Legacy sync upload (still works for simple cases). */
@@ -186,6 +214,10 @@ export type SearchResultItem = {
   clip_path?: string | null;
   source_video_url?: string | null;
   description?: string | null;
+  yolo_detected_people?: number | null;
+  yolo_unique_tracks?: number | null;
+  yolo_moving_tracks?: number | null;
+  yolo_confidence?: number | null;
 };
 
 export type SearchQueryResponse = {
@@ -211,10 +243,12 @@ export type SearchStatsResponse = {
 
 export async function searchVideoText(
   query: string,
-  topK = 5,
+  topK = 10,
   confidenceThreshold = 0.35,
   backend = "local",
   model?: string,
+  sourceVideoName?: string,
+  rerank = true,
 ): Promise<SearchQueryResponse> {
   const res = await fetch(`${API_BASE_URL}/ai/search/query`, {
     method: "POST",
@@ -224,7 +258,9 @@ export async function searchVideoText(
       top_k: topK,
       confidence_threshold: confidenceThreshold,
       backend,
+      rerank,
       ...(model && { model }),
+      ...(sourceVideoName && { source_video_name: sourceVideoName }),
     }),
   });
   if (!res.ok) {
@@ -236,10 +272,11 @@ export async function searchVideoText(
 
 export async function searchVideoImage(
   imageFile: File,
-  topK = 5,
+  topK = 10,
   confidenceThreshold = 0.35,
   backend = "local",
   model?: string,
+  sourceVideoName?: string,
 ): Promise<SearchQueryResponse> {
   const formData = new FormData();
   formData.append("image", imageFile);
@@ -248,6 +285,9 @@ export async function searchVideoImage(
   formData.append("backend", backend);
   if (model) {
     formData.append("model", model);
+  }
+  if (sourceVideoName) {
+    formData.append("source_video_name", sourceVideoName);
   }
 
   const res = await fetch(`${API_BASE_URL}/ai/search/query-image`, {
@@ -264,7 +304,7 @@ export async function searchVideoImage(
 export async function indexVideoUpload(
   videoFile: File,
   chunkDuration = 30,
-  overlap = 5,
+  overlap = 10,
   backend = "local",
   model?: string,
 ): Promise<SearchIndexResponse> {

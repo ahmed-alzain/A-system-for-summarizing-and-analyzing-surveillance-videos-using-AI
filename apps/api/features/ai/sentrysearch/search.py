@@ -14,10 +14,15 @@ def _search_with_embedding(
     store: SentryStore,
     n_results: int,
     dedupe_threshold: float | None = None,
+    source_file: str | None = None,
 ) -> list[dict]:
     include_embeddings = dedupe_threshold is not None
-    hits = store.search(embedding, n_results=n_results,
-                        include_embeddings=include_embeddings)
+    hits = store.search(
+        embedding,
+        n_results=n_results,
+        include_embeddings=include_embeddings,
+        source_file=source_file,
+    )
     results = [
         {
             "source_file": hit["source_file"],
@@ -45,6 +50,7 @@ def search_footage(
     n_results: int = 5,
     verbose: bool = False,
     dedupe_threshold: float | None = None,
+    source_file: str | None = None,
 ) -> list[dict]:
     """Search indexed footage with a natural language query.
 
@@ -63,6 +69,7 @@ def search_footage(
     return _search_with_embedding(
         embed_query(query, verbose=verbose), store, n_results,
         dedupe_threshold=dedupe_threshold,
+        source_file=source_file,
     )
 
 
@@ -72,9 +79,11 @@ def search_footage_by_image(
     n_results: int = 5,
     verbose: bool = False,
     dedupe_threshold: float | None = None,
+    source_file: str | None = None,
 ) -> list[dict]:
     """Search indexed footage using an image as the query."""
     return _search_with_embedding(
         embed_image(image_path, verbose=verbose), store, n_results,
         dedupe_threshold=dedupe_threshold,
+        source_file=source_file,
     )
