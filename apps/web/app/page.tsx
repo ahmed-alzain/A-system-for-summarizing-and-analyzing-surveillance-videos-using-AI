@@ -22,7 +22,7 @@ const featureCards = [
   {
     title: "البحث داخل الفيديو",
     body: "الوصول إلى المقاطع اعتمادًا على وصف نصي أو حدث مرئي بدل البحث اليدوي الطويل.",
-    meta: "واجهة تجريبية — قيد التطوير",
+    meta: "واجهة تشغيلية الآن",
     href: "/video-search",
   },
 ];
@@ -141,7 +141,7 @@ export default function HomePage() {
             </div>
 
             <h1 className="display-title">
-              نظام ذكي لتلخيص وتحليل فيديوهات المراقبة بالذكاء الاصطناعي
+              نظام ذكي لتلخيص وتحليل فيديوهات المراقبة <span className="title-gradient">بالذكاء الاصطناعي</span>
             </h1>
 
             <p className="lead-copy">
@@ -212,28 +212,51 @@ export default function HomePage() {
 
           <div className="overview-grid">
             <article className="overview-panel glass-card tilt-card">
-              <h3>المشكلة</h3>
-              <p>
-                ساعات طويلة من تسجيلات المراقبة لا يملك المشرفون الوقت الكافي
-                لمراجعتها بالكامل. الأحداث الهامة تضيع بين ساعات من اللقطات الخالية من الحركة.
-              </p>
+              <div>
+                <h3>
+                  <span className="overview-icon">⚠️</span> المشكلة
+                </h3>
+                <p>
+                  ساعات طويلة من تسجيلات المراقبة يواجهها المشرفون يومياً دون الوقت الكافي لمراجعتها بالكامل، مما يؤدي لضياع الأحداث الهامة وسط ساعات من اللقطات الخالية من الحركة.
+                </p>
+              </div>
+              <ul className="overview-bullets">
+                <li>ضياع الوقت في المراجعة اليدوية الشاقة</li>
+                <li>تأخر الاستجابة للحوادث والأحداث المشبوهة</li>
+                <li>صعوبة البحث والوصول للمشاهد المطلوبة</li>
+              </ul>
             </article>
 
             <article className="overview-panel glass-card tilt-card">
-              <h3>الحل</h3>
-              <p>
-                نظام يستخدم الرؤية الحاسوبية والتعلم العميق لتحليل الفيديو آنياً،
-                استخراج المقاطع النشطة، عدّ الحشود، والسماح بالبحث عن الأحداث
-                باستخدام وصف نصي بسيط.
-              </p>
+              <div>
+                <h3>
+                  <span className="overview-icon">⚡</span> الحل الذكي
+                </h3>
+                <p>
+                  منصة متطورة تعتمد الرؤية الحاسوبية والتعلم العميق لتحليل الفيديو آنياً، استخراج اللحظات النشطة، عد الحشود، والبحث المباشر بالوصف النصي والصوري.
+                </p>
+              </div>
+              <ul className="overview-bullets overview-bullets--solution">
+                <li>اختصار ساعات المراقبة إلى دمج نشط في دقائق</li>
+                <li>تحليل دقيق وتلقائي لكثافة وأعداد الحشود</li>
+                <li>استعلام دلالي مباشر بالكلمات والصور</li>
+              </ul>
             </article>
 
-            <article className="overview-panel glass-card overview-panel--list tilt-card">
-              <h3>مميزات النظام</h3>
-              <ul>
-                {highlights.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
+            <article className="overview-panel glass-card tilt-card">
+              <div>
+                <h3>
+                  <span className="overview-icon">✨</span> مميزات النظام
+                </h3>
+                <p>
+                  تقنيات موحدة تعمل محلياً بالكامل لتقديم أعلى مستويات الكفاءة والخصوصية والأداء.
+                </p>
+              </div>
+              <ul className="overview-bullets overview-bullets--features">
+                <li>معالجة محلية بالكامل على GPU بدون سحابة</li>
+                <li>اكتشاف تلقائي للأحداث والأنشطة المهمة</li>
+                <li>خوارزميات YOLOX + ByteTrack + VLM</li>
+                <li>واجهات تشغيلية تفاعلية وسهلة الاستخدام</li>
               </ul>
             </article>
           </div>
@@ -266,10 +289,41 @@ export default function HomePage() {
       </section>
 
       <ScrollReveal>
-        <section id="future-work" className="content-section content-section--compact">
-          <div className="future-banner glass-card glass-card--inverse tilt-card">
-            <p className="section-kicker">التطوير المستقبلي</p>
-            <h2>نعمل على إضافة البحث الدلالي المتقدم باستخدام نماذج الرؤية واللغة (VLM) لفهم أعمق لمحتوى الفيديو وتصنيف الأحداث تلقائياً.</h2>
+        <section id="future-work" className="content-section">
+          <div className="future-roadmap glass-card tilt-card">
+            <div className="future-roadmap__header">
+              <span className="section-kicker">خارطة الطريق والتطلعات المستقبلية</span>
+              <h2>الجيل القادم من أنظمة المراقبة والتحليل الذكي</h2>
+              <p>
+                نستهدف توسيع قدرات المنصة من التحليل الفردي للمقاطع إلى حل مدمج وشامل لشبكات كاميرات المراقبة المباشرة.
+              </p>
+            </div>
+
+            <div className="future-roadmap__grid">
+              <div className="future-card">
+                <div className="future-card__icon">📡</div>
+                <h3>معالجة بث الكاميرات المباشر (RTSP)</h3>
+                <p>
+                  ربط شبكات الكاميرات الحية مباشرة عبر بروتوكولات RTSP/WebRTC وتحليل الإطارات آنياً دون الحاجة لرفع المقاطع المسجلة مسبقاً.
+                </p>
+              </div>
+
+              <div className="future-card">
+                <div className="future-card__icon">🚨</div>
+                <h3>الإنذار الآلي للحالات الطارئة</h3>
+                <p>
+                  توليد تنبيهات وإشعارات فورية عند كشف التجمعات غير المعتادة، اقتحام المناطق المحظورة، أو اكتشاف سلوكيات مشبوهة.
+                </p>
+              </div>
+
+              <div className="future-card">
+                <div className="future-card__icon">🌐</div>
+                <h3>التتبع عبر الكاميرات المتقاطعة</h3>
+                <p>
+                  متابعة مسار الأشخاص والآليات (Cross-Camera Re-ID) بين عدة كاميرات مراقبة مختلفة في نفس المنشأة بفضل المتجهات الدلالية.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
       </ScrollReveal>
