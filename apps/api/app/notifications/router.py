@@ -25,6 +25,8 @@ async def websocket_notifications(
     The server sends JSON messages like:
         {"event": "user_registered", "data": {...}, "timestamp": "..."}
     """
+    await ws.accept()
+
     if not token:
         await ws.close(code=4001, reason="Token is required")
         return

@@ -3,11 +3,11 @@
 import { useMemo, useState, useEffect, useRef, useCallback, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 
 import { toAbsoluteMediaUrl, type CrowdRecord } from "../api";
-import { useCrowdCountUpload } from "../hooks";
 import { useToast } from "@/components/Toast";
 import { LiveCountBadge } from "@/components/LiveCountBadge";
 import { listCameras, createCamera, updateCamera, deleteCamera, testCameraConnection, type CameraData } from "@/lib/auth-api";
 import { useCrowdAlerts } from "@/lib/CrowdAlertContext";
+import { useAIStudio } from "@/lib/AIStudioContext";
 
 const steps = [
   {
@@ -117,16 +117,27 @@ function DensityChart({ records }: { records: CrowdRecord[] }) {
 }
 
 export function CrowdCountingStudio() {
-  const [studioMode, setStudioMode] = useState<"recorded" | "live">("recorded");
+  const { crowdCounting, updateCrowdCounting, runCrowdCounting } = useAIStudio();
+  const {
+    studioMode,
+    selectedFile,
+    sourcePreviewUrl,
+    playbackError,
+    loading,
+    error,
+    result,
+    progress,
+    stage,
+  } = crowdCounting;
 
-  // Recorded mode states
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string | null>(null);
-  const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const setStudioMode = useCallback(
+    (mode: "recorded" | "live") => updateCrowdCounting({ studioMode: mode }),
+    [updateCrowdCounting],
+  );
+
   const { showToast } = useToast();
-  const { run, loading, error, result } = useCrowdCountUpload();
-
   const [isDragOver, setIsDragOver] = useState(false);
+
 
   const prevResultRef = useRef<string | null>(null);
   const prevErrorRef = useRef<string | null>(null);
@@ -148,10 +159,6 @@ export function CrowdCountingStudio() {
   }, [error, showToast]);
 
   // Live mode states
-  // Progress bar state for recorded mode
-  const [progress, setProgress] = useState(0);
-  const [stage, setStage] = useState("");
-
   // Live count polling
   const [liveCount, setLiveCount] = useState(0);
   const [liveMaxCount, setLiveMaxCount] = useState(0);
@@ -312,22 +319,21 @@ export function CrowdCountingStudio() {
     setIsDragOver(false);
     const file = event.dataTransfer?.files?.[0] ?? null;
     if (file) {
-      setSelectedFile(file);
-      setPlaybackError(null);
-      setSourcePreviewUrl(URL.createObjectURL(file));
+      updateCrowdCounting({
+        selectedFile: file,
+        playbackError: null,
+        sourcePreviewUrl: URL.createObjectURL(file),
+      });
     }
   }
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
-    setSelectedFile(file);
-    setPlaybackError(null);
-
-    if (file) {
-      setSourcePreviewUrl(URL.createObjectURL(file));
-    } else {
-      setSourcePreviewUrl(null);
-    }
+    updateCrowdCounting({
+      selectedFile: file,
+      playbackError: null,
+      sourcePreviewUrl: file ? URL.createObjectURL(file) : null,
+    });
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -335,34 +341,7 @@ export function CrowdCountingStudio() {
     if (!selectedFile) {
       return;
     }
-
-    setPlaybackError(null);
-    setProgress(0);
-    setStage("جارٍ رفع الملف والمعالجة...");
-
-    // Clear any previous timer first
-    if (progressTimerRef.current) clearInterval(progressTimerRef.current);
-
-    // Simulate progress steps for the sync upload
-    progressTimerRef.current = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 90) {
-          if (progressTimerRef.current) clearInterval(progressTimerRef.current);
-          progressTimerRef.current = null;
-          return 90;
-        }
-        return prev + 5;
-      });
-    }, 800);
-
-    try {
-      await run(selectedFile);
-    } finally {
-      if (progressTimerRef.current) clearInterval(progressTimerRef.current);
-      progressTimerRef.current = null;
-      setProgress(100);
-      setStage("اكتمل!");
-    }
+    runCrowdCounting(selectedFile);
   }
 
 
@@ -551,7 +530,7 @@ export function CrowdCountingStudio() {
                   className="upload-button upload-button--crowd"
                   disabled={!selectedFile || loading}
                 >
-                  {loading ? "جاري تتبع الحشود والعد..." : "ابدأ تحليل الحشود"}
+                  {loading ? `%${progress} — ${stage}` : "ابدأ تحليل الحشود"}
                 </button>
               </form>
 
@@ -952,9 +931,10 @@ export function CrowdCountingStudio() {
                         preload="metadata"
                         className="video-frame-modern"
                         onError={() =>
-                          setPlaybackError(
-                            "تعذر تشغيل الفيديو داخل المتصفح. يمكنك فتحه بشكل مستقل باستخدام الرابط بالأسفل.",
-                          )
+                          updateCrowdCounting({
+                            playbackError:
+                              "تعذر تشغيل الفيديو داخل المتصفح. يمكنك فتحه بشكل مستقل باستخدام الرابط بالأسفل.",
+                          })
                         }
                       >
                         <source src={annotatedVideoUrl} type="video/mp4" />

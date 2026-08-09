@@ -14,44 +14,45 @@ import {
 } from "../api";
 import { useModel } from "@/lib/ModelContext";
 import { ModelSelector } from "@/components/ModelSelector";
+import { useAIStudio } from "@/lib/AIStudioContext";
 
 type SearchMode = "text" | "image";
 
 export function VideoSearchStudio() {
-  // Step 1: Video File & Drag & Drop State
-  const [videoFile, setVideoFile] = useState<File | null>(null);
-  const [videoFileName, setVideoFileName] = useState<string | null>(null);
+  const { videoSearch, updateVideoSearch } = useAIStudio();
+  const {
+    videoFile,
+    videoFileName,
+    isAnalyzing,
+    isAnalyzed,
+    progress,
+    stage,
+    analysisError,
+    analysisStatsMsg,
+    searchMode,
+    query,
+    queryImage,
+    queryImagePreview,
+    backend,
+    confidence,
+    isSearching,
+    searchResults,
+    searchError,
+    hasSearched,
+    stats,
+  } = videoSearch;
+
   const [isDragOver, setIsDragOver] = useState(false);
-
-  // Analysis & Progress State
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [isAnalyzed, setIsAnalyzed] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [stage, setStage] = useState<string>("");
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [analysisStatsMsg, setAnalysisStatsMsg] = useState<string | null>(null);
-
-  // Search Controls State
-  const [searchMode, setSearchMode] = useState<SearchMode>("text");
-  const [query, setQuery] = useState("");
-  const [queryImage, setQueryImage] = useState<File | null>(null);
-  const [queryImagePreview, setQueryImagePreview] = useState<string | null>(null);
-  const [backend, setBackend] = useState<"local" | "gemini" | "qwen-cloud">("local");
-  const [confidence, setConfidence] = useState(0.35);
   const { model } = useModel();
 
-  // Search Results State
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [hasSearched, setHasSearched] = useState(false);
-
-  // Collection Stats
-  const [stats, setStats] = useState<SearchStatsResponse | null>(null);
-
-  // Video Clip Player Modal State
+  // Video Clip Player Modal State (transient for player modal)
   const [playingClipUrl, setPlayingClipUrl] = useState<string | null>(null);
   const [playingClipTitle, setPlayingClipTitle] = useState<string | null>(null);
+
+  const setSearchMode = (mode: SearchMode) => updateVideoSearch({ searchMode: mode });
+  const setQuery = (q: string) => updateVideoSearch({ query: q });
+  const setBackend = (b: "local" | "gemini" | "qwen-cloud") => updateVideoSearch({ backend: b });
+  const setConfidence = (c: number) => updateVideoSearch({ confidence: c });
 
   useEffect(() => {
     fetchStats();
@@ -60,11 +61,14 @@ export function VideoSearchStudio() {
   async function fetchStats() {
     try {
       const data = await getSearchStats(backend);
-      setStats(data);
+      updateVideoSearch({ stats: data });
       if (data.indexed_filenames && data.indexed_filenames.length > 0 && !videoFileName) {
-        setVideoFileName(data.indexed_filenames[data.indexed_filenames.length - 1]);
-        setIsAnalyzed(true);
-        setAnalysisStatsMsg(`توجد ${data.total_chunks} شريحة مفهرسة جاهزة للبحث.`);
+        updateVideoSearch({
+          stats: data,
+          videoFileName: data.indexed_filenames[data.indexed_filenames.length - 1],
+          isAnalyzed: true,
+          analysisStatsMsg: `توجد ${data.total_chunks} شريحة مفهرسة جاهزة للبحث.`,
+        });
       }
     } catch {
       // Ignore initial stats load error
@@ -101,15 +105,17 @@ export function VideoSearchStudio() {
   }
 
   function selectVideo(file: File) {
-    setVideoFile(file);
-    setVideoFileName(file.name);
-    setIsAnalyzed(false);
-    setProgress(0);
-    setStage("");
-    setAnalysisStatsMsg(null);
-    setAnalysisError(null);
-    setHasSearched(false);
-    setSearchResults([]);
+    updateVideoSearch({
+      videoFile: file,
+      videoFileName: file.name,
+      isAnalyzed: false,
+      progress: 0,
+      stage: "",
+      analysisStatsMsg: null,
+      analysisError: null,
+      hasSearched: false,
+      searchResults: [],
+    });
   }
 
   // ── Realistic Progress Simulation during Upload ──
@@ -117,43 +123,48 @@ export function VideoSearchStudio() {
     e.preventDefault();
     if (!videoFile) return;
 
-    setIsAnalyzing(true);
-    setAnalysisError(null);
-    setAnalysisStatsMsg(null);
-    setProgress(0);
-    setStage("جارٍ رفع الفيديو وبدء الفهرسة...");
+    updateVideoSearch({
+      isAnalyzing: true,
+      analysisError: null,
+      analysisStatsMsg: null,
+      progress: 0,
+      stage: "جارٍ رفع الفيديو وبدء الفهرسة...",
+    });
 
     try {
       const taskId = await submitSearchIndexAsync(videoFile, 30, 10, backend, model);
       const res = await pollTaskStatus(
         taskId,
         (pct, stg) => {
-          setProgress(pct);
-          setStage(stg);
+          updateVideoSearch({ progress: pct, stage: stg });
         },
       ) as SearchIndexResponse;
-      setProgress(100);
-      setStage("اكتملت الفهرسة بنجاح!");
-      setVideoFileName(res.video_name);
-      setIsAnalyzed(true);
-      setAnalysisStatsMsg(
-        `تمت فهرسة الفيديو بنجاح! تم حفظ ${res.indexed_chunks} شريحة ومتجهات دلالية. يمكنك الآن كتابة وصفك والبحث مباشرة.`
-      );
+      updateVideoSearch({
+        progress: 100,
+        stage: "اكتملت الفهرسة بنجاح!",
+        videoFileName: res.video_name,
+        isAnalyzed: true,
+        analysisStatsMsg: `تمت فهرسة الفيديو بنجاح! تم حفظ ${res.indexed_chunks} شريحة ومتجهات دلالية. يمكنك الآن كتابة وصفك والبحث مباشرة.`,
+        isAnalyzing: false,
+      });
       fetchStats();
     } catch (err: any) {
-      setProgress(0);
-      setStage("");
-      setAnalysisError(err?.message || "فشلت عملية تحليل وفهرسة الفيديو.");
-    } finally {
-      setIsAnalyzing(false);
+      updateVideoSearch({
+        progress: 0,
+        stage: "",
+        analysisError: err?.message || "فشلت عملية تحليل وفهرسة الفيديو.",
+        isAnalyzing: false,
+      });
     }
   }
 
   function handleImageSelect(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (file) {
-      setQueryImage(file);
-      setQueryImagePreview(URL.createObjectURL(file));
+      updateVideoSearch({
+        queryImage: file,
+        queryImagePreview: URL.createObjectURL(file),
+      });
     }
   }
 
@@ -162,9 +173,11 @@ export function VideoSearchStudio() {
     if (searchMode === "text" && !query.trim()) return;
     if (searchMode === "image" && !queryImage) return;
 
-    setIsSearching(true);
-    setSearchError(null);
-    setHasSearched(false);
+    updateVideoSearch({
+      isSearching: true,
+      searchError: null,
+      hasSearched: false,
+    });
 
     try {
       let res;
@@ -173,12 +186,16 @@ export function VideoSearchStudio() {
       } else {
         res = await searchVideoImage(queryImage!, 10, confidence, backend, model, videoFileName || undefined);
       }
-      setSearchResults(res.results || []);
-      setHasSearched(true);
+      updateVideoSearch({
+        searchResults: res.results || [],
+        hasSearched: true,
+        isSearching: false,
+      });
     } catch (err: any) {
-      setSearchError(err?.message || "حدث خطأ أثناء إجراء البحث الدلالي.");
-    } finally {
-      setIsSearching(false);
+      updateVideoSearch({
+        searchError: err?.message || "حدث خطأ أثناء إجراء البحث الدلالي.",
+        isSearching: false,
+      });
     }
   }
 
@@ -296,49 +313,25 @@ export function VideoSearchStudio() {
               <select
                 value={backend}
                 onChange={(e) => setBackend(e.target.value as any)}
-                className="search-input"
-                style={{ width: "auto", padding: "6px 12px", fontSize: "0.85rem" }}
+                className="custom-select"
               >
                 <option value="local">Local VLM Engine (CUDA 13.0 - محلي)</option>
-                <option value="gemini">Google Gemini API (سحابي)</option>
-                <option value="qwen-cloud">DashScope Cloud VLM</option>
               </select>
             </div>
-            <ModelSelector />
 
             {/* Search Mode Toggle */}
             <div style={{ display: "flex", gap: "8px", marginBottom: "14px" }}>
               <button
                 type="button"
                 onClick={() => setSearchMode("text")}
-                style={{
-                  flex: 1,
-                  padding: "8px",
-                  borderRadius: "8px",
-                  fontSize: "0.85rem",
-                  border: "1px solid rgba(255,255,255,0.15)",
-                  background: searchMode === "text" ? "rgba(99, 102, 241, 0.25)" : "transparent",
-                  color: "#fff",
-                  fontWeight: searchMode === "text" ? "bold" : "normal",
-                  cursor: "pointer",
-                }}
+                className={`search-tab-btn ${searchMode === "text" ? "search-tab-btn--active" : ""}`}
               >
                 📝 وصف نصي طبيعي
               </button>
               <button
                 type="button"
                 onClick={() => setSearchMode("image")}
-                style={{
-                  flex: 1,
-                  padding: "8px",
-                  borderRadius: "8px",
-                  fontSize: "0.85rem",
-                  border: "1px solid rgba(255,255,255,0.15)",
-                  background: searchMode === "image" ? "rgba(99, 102, 241, 0.25)" : "transparent",
-                  color: "#fff",
-                  fontWeight: searchMode === "image" ? "bold" : "normal",
-                  cursor: "pointer",
-                }}
+                className={`search-tab-btn ${searchMode === "image" ? "search-tab-btn--active" : ""}`}
               >
                 🖼️ صورة مرجعية
               </button>

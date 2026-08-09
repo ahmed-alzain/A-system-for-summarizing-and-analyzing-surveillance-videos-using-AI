@@ -1,10 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
+import { useMemo, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 
-import { submitSummarizeAsync, pollTaskStatus, toAbsoluteMediaUrl } from "../api";
-import type { SummarizeVideoResult } from "../api";
-import { useToast } from "@/components/Toast";
+import { toAbsoluteMediaUrl } from "../api";
+import { useAIStudio } from "@/lib/AIStudioContext";
 
 const steps = [
   {
@@ -22,24 +21,20 @@ const steps = [
 ];
 
 export function SummarizationStudio() {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string | null>(null);
-  const [summaryPlaybackError, setSummaryPlaybackError] = useState<string | null>(null);
-
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<SummarizeVideoResult | null>(null);
-
-  // Progress state
-  const [progress, setProgress] = useState(0);
-  const [stage, setStage] = useState("");
-
-  // GPU toggle
-  const [useGpu, setUseGpu] = useState(false);
+  const { summarization, updateSummarization, runSummarization } = useAIStudio();
+  const {
+    selectedFile,
+    sourcePreviewUrl,
+    summaryPlaybackError,
+    loading,
+    error,
+    result,
+    progress,
+    stage,
+    useGpu,
+  } = summarization;
 
   const [isDragOver, setIsDragOver] = useState(false);
-  const { showToast } = useToast();
-  const abortRef = useRef<AbortController | null>(null);
 
   const summaryVideoUrl = useMemo(
     () => toAbsoluteMediaUrl(result?.summary_video_url),
@@ -50,11 +45,6 @@ export function SummarizationStudio() {
     if (sourcePreviewUrl) return sourcePreviewUrl;
     return toAbsoluteMediaUrl(result?.source_video_url);
   }, [result?.source_video_url, sourcePreviewUrl]);
-
-  const onProgress = useCallback((pct: number, stg: string) => {
-    setProgress(pct);
-    setStage(stg);
-  }, []);
 
   function onDragOver(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault();
@@ -74,68 +64,35 @@ export function SummarizationStudio() {
     setIsDragOver(false);
     const file = event.dataTransfer?.files?.[0] ?? null;
     if (file) {
-      setSelectedFile(file);
-      setSummaryPlaybackError(null);
-      setResult(null);
-      setProgress(0);
-      setStage("");
-      setSourcePreviewUrl(URL.createObjectURL(file));
+      updateSummarization({
+        selectedFile: file,
+        summaryPlaybackError: null,
+        result: null,
+        progress: 0,
+        stage: "",
+        sourcePreviewUrl: URL.createObjectURL(file),
+      });
     }
   }
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
-    setSelectedFile(file);
-    setSummaryPlaybackError(null);
-    setResult(null);
-    setProgress(0);
-    setStage("");
-
-    if (file) {
-      setSourcePreviewUrl(URL.createObjectURL(file));
-    } else {
-      setSourcePreviewUrl(null);
-    }
+    updateSummarization({
+      selectedFile: file,
+      summaryPlaybackError: null,
+      result: null,
+      progress: 0,
+      stage: "",
+      sourcePreviewUrl: file ? URL.createObjectURL(file) : null,
+    });
   }
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedFile) return;
-
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    setProgress(0);
-    setStage("رفع الملف...");
-    setSummaryPlaybackError(null);
-
-    abortRef.current = new AbortController();
-
-    try {
-      // 1. Submit async job
-      const taskId = await submitSummarizeAsync(selectedFile, useGpu);
-      setStage("تم الرفع، في انتظار المعالجة...");
-
-      // 2. Poll for progress
-      const finalResult = await pollTaskStatus(
-        taskId,
-        onProgress,
-        abortRef.current.signal,
-      ) as SummarizeVideoResult;
-
-      setResult(finalResult);
-      setProgress(100);
-      setStage("اكتمل!");
-      showToast("تم تلخيص الفيديو بنجاح! 🎉", "success");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "حدث خطأ غير متوقع";
-      setError(msg);
-      showToast(msg, "error");
-    } finally {
-      setLoading(false);
-      abortRef.current = null;
-    }
+    runSummarization(selectedFile, useGpu);
   }
+
 
   return (
     <div className="studio-grid-modern">
@@ -180,7 +137,7 @@ export function SummarizationStudio() {
                 <button
                   type="button"
                   className={`toggle-btn ${!useGpu ? "toggle-btn--active" : ""}`}
-                  onClick={() => setUseGpu(false)}
+                  onClick={() => updateSummarization({ useGpu: false })}
                   disabled={loading}
                 >
                   <span>🖥️</span> CPU
@@ -188,7 +145,7 @@ export function SummarizationStudio() {
                 <button
                   type="button"
                   className={`toggle-btn ${useGpu ? "toggle-btn--active" : ""}`}
-                  onClick={() => setUseGpu(true)}
+                  onClick={() => updateSummarization({ useGpu: true })}
                   disabled={loading}
                 >
                   <span>⚡</span> GPU (CUDA)
@@ -331,9 +288,10 @@ export function SummarizationStudio() {
                   preload="metadata"
                   className="video-frame-modern"
                   onError={() =>
-                    setSummaryPlaybackError(
-                      "تعذر تشغيل الفيديو داخل المشغل. استخدم رابط الفتح المباشر بالأسفل.",
-                    )
+                    updateSummarization({
+                      summaryPlaybackError:
+                        "تعذر تشغيل الفيديو داخل المشغل. استخدم رابط الفتح المباشر بالأسفل.",
+                    })
                   }
                 >
                   <source src={summaryVideoUrl} type="video/mp4" />
@@ -377,51 +335,22 @@ export function SummarizationStudio() {
             <span>إطارات الحركة</span>
             <strong>{result?.motion_frame_count ?? 0}</strong>
           </article>
-          <article className="stat-card">
+          <article className="stat-card stat-card--session" style={{ minWidth: 0 }}>
             <span>اسم الجلسة</span>
-            <strong>{result?.video_name ?? "--"}</strong>
+            <strong
+              style={{
+                wordBreak: "break-all",
+                overflowWrap: "anywhere",
+                whiteSpace: "normal",
+                fontSize: "0.88rem",
+                lineHeight: "1.4",
+                marginTop: "6px",
+                direction: "ltr",
+              }}
+            >
+              {result?.video_name ?? "--"}
+            </strong>
           </article>
-        </div>
-
-        <div className="studio-block">
-          <div className="timeline-head">
-            <div>
-              <p className="section-kicker">الخط الزمني</p>
-              <h2>المقاطع المستخرجة من الفيديو</h2>
-            </div>
-            {result?.timeline?.length ? (
-              <span className="result-inline">
-                {result.timeline.length} مقطع
-              </span>
-            ) : null}
-          </div>
-
-          {result?.timeline?.length ? (
-            <div className="timeline-stack">
-              {result.timeline.map((segment, index) => (
-                <div
-                  key={`${segment.start_time}-${segment.end_time}`}
-                  className="timeline-row"
-                >
-                  <span>{index + 1}</span>
-                  <div>
-                    <strong>
-                      {segment.start_time.toFixed(2)}s -{" "}
-                      {segment.end_time.toFixed(2)}s
-                    </strong>
-                    <p>المدة: {segment.duration.toFixed(2)} ثانية</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="studio-empty">
-              <div>
-                <strong>لا توجد نتائج زمنية بعد</strong>
-                <p>بمجرد إنهاء التلخيص، سيعرض النظام المقاطع هنا.</p>
-              </div>
-            </div>
-          )}
         </div>
       </section>
     </div>

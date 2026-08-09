@@ -162,28 +162,28 @@ export default function HomePage() {
           </section>
 
           <aside className="hero-bento__status glass-card tilt-card">
-            <div className="status-badge">النظام قيد التشغيل</div>
-            <h2>سير عمل معالجة الفيديو</h2>
+            <div className="status-badge">المنظومة المتكاملة</div>
+            <h2>أنظمة التحليل الذكي الثلاثة</h2>
             <div className="signal-list">
               <div className="signal-item">
                 <span>01</span>
                 <div>
-                  <strong>استقبال الملف</strong>
-                  <p>رفع الفيديو وعرض معاينة مباشرة قبل المعالجة.</p>
+                  <strong>التلخيص الذكي للفيديوهات</strong>
+                  <p>اختصار تسجيلات المراقبة الطويلة واقتطاع الفترات النشطة فقط لتقليل وقت المراجعة.</p>
                 </div>
               </div>
               <div className="signal-item">
                 <span>02</span>
                 <div>
-                  <strong>تحليل الحركة</strong>
-                  <p>كشف الفروق بين الإطارات باستخدام GPU لتحديد المقاطع النشطة.</p>
+                  <strong>تحليل وعدّ الحشود</strong>
+                  <p>رصد التجمعات وتتبع حركة الأشخاص وتنبيه النظام عند تجاوز الكثافة الآمنة.</p>
                 </div>
               </div>
               <div className="signal-item">
                 <span>03</span>
                 <div>
-                  <strong>استخراج النتيجة</strong>
-                  <p>توليد الفيديو المختصر وعرض الخط الزمني للمقاطع المستخرجة.</p>
+                  <strong>البحث الوصفي والمعنوي</strong>
+                  <p>البحث السريع داخل مقاطع الفيديو باستخدام وصف نصي أو صور استعلامية مباشرة.</p>
                 </div>
               </div>
             </div>

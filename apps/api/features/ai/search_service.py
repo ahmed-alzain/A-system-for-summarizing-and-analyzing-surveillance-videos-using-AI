@@ -106,20 +106,36 @@ def index_video_search(
         try:
             duration = _get_video_duration(source_file)
             spans = expected_chunk_spans(duration, chunk_duration=chunk_duration, overlap=overlap)
-            if spans and all(store.has_chunk(store.make_chunk_id(source_file, s)) for s, _ in spans):
+
+            is_already_indexed = bool(spans and all(store.has_chunk(store.make_chunk_id(source_file, s)) for s, _ in spans))
+
+            if not is_already_indexed and spans:
                 stats = store.get_stats()
-                skip_msg = f"Skipping (1/1): {video_name} (already indexed)"
+                indexed_files = stats.get("source_files", [])
+                for existing_file in indexed_files:
+                    if Path(existing_file).name == video_name or Path(existing_file).stem == video_path.stem:
+                        if all(store.has_chunk(store.make_chunk_id(existing_file, s)) for s, _ in spans):
+                            is_already_indexed = True
+                            source_file = existing_file
+                            break
+
+            if is_already_indexed:
+                stats = store.get_stats()
+                skip_msg = f"تم الاعتماد على الفهرسة المسبقة للفيديو ({video_name}) وتوفير وقت المعالجة ⚡"
                 print(skip_msg, flush=True)
                 logger.info(skip_msg)
+                if progress_callback:
+                    progress_callback(100, "تم الاعتماد على الفهرسة المسبقة! ⚡")
                 return {
                     "message": skip_msg,
                     "indexed_chunks": 0,
                     "indexed_files": 1,
-                    "total_chunks": stats["total_chunks"],
+                    "total_chunks": stats.get("total_chunks", 0),
                     "video_name": video_name,
+                    "already_indexed": True,
                 }
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Check index skip error: {}", exc)
 
         if progress_callback:
             progress_callback(5, "جارٍ تجهيز الفيديو للفهرسة")

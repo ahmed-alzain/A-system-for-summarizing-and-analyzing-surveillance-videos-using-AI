@@ -21,7 +21,6 @@ class NotificationManager:
         self._admin_connections: list[WebSocket] = []
 
     async def connect(self, ws: WebSocket, user_id: str, role: str) -> None:
-        await ws.accept()
         if role == "admin":
             self._admin_connections.append(ws)
         else:
