@@ -1174,8 +1174,8 @@ select option {
 .display-title {
   margin-top: var(--space-4);
   font-size: var(--text-4xl);
-  line-height: var(--leading-display);
-  max-width: 22ch;
+  line-height: 1.45;
+  max-width: 42ch;
   font-weight: 800;
   text-wrap: balance;
 }
@@ -1186,11 +1186,11 @@ select option {
 }
 
 .lead-copy {
-  margin: var(--space-3) 0 0;
-  max-width: 70ch;
+  margin: var(--space-4) 0 0;
+  max-width: 80ch;
   color: var(--text-soft);
-  line-height: var(--leading-relaxed);
-  font-size: var(--text-base);
+  line-height: 1.9;
+  font-size: 1.08rem;
   text-wrap: pretty;
 }
 

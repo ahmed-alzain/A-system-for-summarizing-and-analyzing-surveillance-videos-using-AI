@@ -141,7 +141,7 @@ export default function HomePage() {
             </div>
 
             <h1 className="display-title">
-              نظام ذكي لتلخيص وتحليل فيديوهات المراقبة <span className="title-gradient">بالذكاء الاصطناعي</span>
+              نظام ذكي لتلخيص وتحليل فيديوهات المراقبة بالذكاء الاصطناعي
             </h1>
 
             <p className="lead-copy">
