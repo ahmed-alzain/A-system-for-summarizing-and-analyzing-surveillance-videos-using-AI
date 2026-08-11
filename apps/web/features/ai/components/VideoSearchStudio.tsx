@@ -1,5 +1,6 @@
 "use client";
 
+import { Search, Sparkles, CheckCircle2, AlertTriangle, FileText, Image as ImageIcon, Camera, Film, X } from "lucide-react";
 import { useState, useEffect, type FormEvent, type ChangeEvent, type DragEvent } from "react";
 import {
   searchVideoText,
@@ -210,11 +211,8 @@ export function VideoSearchStudio() {
 
   return (
     <div className="studio-grid-modern">
-      {/* Sidebar Section: Step 1 (Dropzone & Indexing) + Step 2 (Search Inputs) */}
       <section className="studio-surface">
         <div className="studio-block">
-
-          {/* Header */}
           <div className="studio-block__head">
             <div>
               <p className="section-kicker">استوديو البحث بالفيديو</p>
@@ -224,12 +222,11 @@ export function VideoSearchStudio() {
               {isAnalyzing
                 ? `%${progress} — جارٍ التحليل`
                 : isAnalyzed
-                ? "جاهز للبحث ✨"
+                ? "جاهز للبحث"
                 : "في انتظار اختيار فيديو"}
             </span>
           </div>
 
-          {/* STEP 1: DROPZONE & ANALYSIS */}
           <form onSubmit={handleAnalyzeVideo} className="studio-form" style={{ marginTop: "16px" }}>
             <label
               className={`upload-field ${isDragOver ? "upload-field--drag-over" : ""} ${videoFile ? "upload-field--selected" : ""}`}
@@ -244,7 +241,7 @@ export function VideoSearchStudio() {
                 accept="video/mp4,video/mov,video/avi,video/x-matroska,video/*"
                 onChange={handleFileChange}
               />
-              <div className="upload-orb">🔍</div>
+              <div className="upload-orb"><Search size={24} /></div>
               <strong>{isDragOver ? "اترك الملف هنا للرفع والتفحص" : "اسحب الفيديو هنا أو اضغط لاختياره"}</strong>
               <p className="upload-note">
                 يدعم كافة صيغ كاميرات المراقبة والتسجيلات (.mp4, .mov). يتم استخراج المتجهات محلياً عبر GPU CUDA 13.0.
@@ -255,9 +252,6 @@ export function VideoSearchStudio() {
               <div className="upload-file-card">
                 <span className="helper-copy">الملف المختار</span>
                 <strong>{videoFile.name}</strong>
-                <span className="helper-copy">
-                  الحجم التقريبي: {(videoFile.size / (1024 * 1024)).toFixed(2)} MB
-                </span>
               </div>
             )}
 
@@ -268,12 +262,11 @@ export function VideoSearchStudio() {
                 style={{ marginTop: "12px" }}
                 disabled={isAnalyzing}
               >
-                {isAnalyzing ? `%${progress} — ${stage}` : "🚀 ابدأ تحليل وفهرسة الفيديو للبحث"}
+                {isAnalyzing ? `%${progress} — ${stage}` : "ابدأ تحليل وفهرسة الفيديو للبحث"}
               </button>
             )}
           </form>
 
-          {/* ── Real Progress Bar Display ── */}
           {(isAnalyzing || progress > 0) && (
             <div className="progress-shell">
               <div className="progress-label">
@@ -290,50 +283,36 @@ export function VideoSearchStudio() {
           )}
 
           {analysisStatsMsg && (
-            <div style={{ marginTop: "12px", padding: "12px", background: "rgba(76, 175, 80, 0.15)", border: "1px solid rgba(76, 175, 80, 0.3)", borderRadius: "8px", color: "#81c784", fontSize: "0.88rem" }}>
-              ✅ {analysisStatsMsg}
+            <div style={{ marginTop: "12px", padding: "12px", background: "rgba(76, 175, 80, 0.15)", border: "1px solid rgba(76, 175, 80, 0.3)", borderRadius: "8px", color: "#81c784", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px" }}>
+              <CheckCircle2 size={16} /> {analysisStatsMsg}
             </div>
           )}
           {analysisError && (
-            <div style={{ marginTop: "12px", padding: "12px", background: "rgba(244, 67, 54, 0.15)", border: "1px solid rgba(244, 67, 54, 0.3)", borderRadius: "8px", color: "#ff8a80", fontSize: "0.88rem" }}>
-              ⚠️ {analysisError}
+            <div style={{ marginTop: "12px", padding: "12px", background: "rgba(244, 67, 54, 0.15)", border: "1px solid rgba(244, 67, 54, 0.3)", borderRadius: "8px", color: "#ff8a80", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px" }}>
+              <AlertTriangle size={16} /> {analysisError}
             </div>
           )}
 
-          {/* STEP 2: SEARCH INPUTS (UNLOCKED AFTER ANALYSIS OR EXISTING INDEX) */}
           <div style={{ marginTop: "28px", opacity: isAnalyzed ? 1 : 0.45, pointerEvents: isAnalyzed ? "auto" : "none", transition: "all 0.3s ease" }}>
             <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: "20px", marginBottom: "16px" }}>
               <p className="section-kicker">خطوة (2)</p>
               <h3 style={{ margin: "0 0 12px", fontSize: "1.1rem" }}>ابحث في محتوى الفيديو</h3>
             </div>
 
-            {/* Backend Selector */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-              <span className="helper-copy">محرك الـ Embeddings:</span>
-              <select
-                value={backend}
-                onChange={(e) => setBackend(e.target.value as any)}
-                className="custom-select"
-              >
-                <option value="local">Local VLM Engine (CUDA 13.0 - محلي)</option>
-              </select>
-            </div>
-
-            {/* Search Mode Toggle */}
             <div style={{ display: "flex", gap: "8px", marginBottom: "14px" }}>
               <button
                 type="button"
                 onClick={() => setSearchMode("text")}
                 className={`search-tab-btn ${searchMode === "text" ? "search-tab-btn--active" : ""}`}
               >
-                📝 وصف نصي طبيعي
+                <FileText size={15} style={{ display: "inline-block", verticalAlign: "middle", marginLeft: "4px" }} /> وصف نصي طبيعي
               </button>
               <button
                 type="button"
                 onClick={() => setSearchMode("image")}
                 className={`search-tab-btn ${searchMode === "image" ? "search-tab-btn--active" : ""}`}
               >
-                🖼️ صورة مرجعية
+                <ImageIcon size={15} style={{ display: "inline-block", verticalAlign: "middle", marginLeft: "4px" }} /> صورة مرجعية
               </button>
             </div>
 
@@ -343,44 +322,33 @@ export function VideoSearchStudio() {
                   <input
                     type="text"
                     className="search-input"
-                    placeholder="ما الذي تبحث عنه؟ مثلاً: سيارة حمراء تتوقف، شخص يحمل حقيبة..."
+                    placeholder="ما الذي تبحث عنه؟..."
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     disabled={!isAnalyzed}
                   />
-                  <button
-                    type="submit"
-                    className="search-submit-btn"
-                    disabled={isSearching || !query.trim() || !isAnalyzed}
-                  >
+                  <button type="submit" className="search-submit-btn" disabled={isSearching || !query.trim() || !isAnalyzed}>
                     {isSearching ? <span className="search-spinner" /> : "بحث"}
                   </button>
                 </div>
               ) : (
                 <div>
                   <div style={{ border: "1px dashed rgba(255,255,255,0.2)", padding: "14px", borderRadius: "10px", textAlign: "center" }}>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageSelect}
-                      id="search-img-input"
-                      style={{ display: "none" }}
-                    />
+                    <input type="file" accept="image/*" onChange={handleImageSelect} id="search-img-input" style={{ display: "none" }} />
                     <label htmlFor="search-img-input" style={{ cursor: "pointer", display: "block" }}>
                       {queryImagePreview ? (
-                        <img
-                          src={queryImagePreview}
-                          alt="Query preview"
-                          style={{ maxHeight: "110px", borderRadius: "6px", margin: "0 auto 6px" }}
-                        />
+                        <img src={queryImagePreview} alt="Query preview" style={{ maxHeight: "110px", borderRadius: "6px", margin: "0 auto 6px" }} />
                       ) : (
-                        <div style={{ fontSize: "24px" }}>📸</div>
+                        <div style={{ display: "flex", justifyContent: "center", marginBottom: "6px", color: "var(--accent-cyan)" }}>
+                          <Camera size={28} />
+                        </div>
                       )}
-                      <span style={{ fontSize: "0.85rem" }}>{queryImage ? queryImage.name : "اختر صورة للبحث عن مشاهد مشابهة"}</span>
+                      <span style={{ fontSize: "0.85rem" }}>{queryImage ? queryImage.name : "اختر صورة للبحث"}</span>
                     </label>
                   </div>
                   <button
-                    type="submit"
+                    type="button"
+                    onClick={(e: any) => handleSearchSubmit(e)}
                     className="upload-button"
                     style={{ marginTop: "8px" }}
                     disabled={isSearching || !queryImage || !isAnalyzed}
@@ -409,8 +377,8 @@ export function VideoSearchStudio() {
             </form>
 
             {searchError && (
-              <div style={{ marginTop: "12px", padding: "10px", background: "rgba(244, 67, 54, 0.15)", borderRadius: "8px", color: "#ff8a80", fontSize: "0.85rem" }}>
-                ⚠️ {searchError}
+              <div style={{ marginTop: "12px", padding: "10px", background: "rgba(244, 67, 54, 0.15)", borderRadius: "8px", color: "#ff8a80", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "6px" }}>
+                <AlertTriangle size={15} /> {searchError}
               </div>
             )}
           </div>
@@ -462,8 +430,8 @@ export function VideoSearchStudio() {
                     <p className="search-result-desc">{item.description}</p>
 
                     <div className="search-result-meta">
-                      <span className="result-time">
-                        ⏱️ التوقيت: {item.time_range_str}
+                      <span className="result-time" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                        <Search size={14} /> التوقيت: {item.time_range_str}
                       </span>
                       {item.clip_url && (
                         <button
@@ -471,7 +439,7 @@ export function VideoSearchStudio() {
                           className="search-play-btn"
                           onClick={() => openVideoPlayer(item.clip_url, `${item.video_name} (${item.time_range_str})`)}
                         >
-                          ▶ تشغيل المقطع المطابق
+                          تشغيل المقطع المطابق
                         </button>
                       )}
                     </div>
@@ -489,7 +457,9 @@ export function VideoSearchStudio() {
           ) : (
             <div className="studio-empty" style={{ minHeight: "300px" }}>
               <div>
-                <div className="search-empty-icon" style={{ fontSize: "40px", marginBottom: "10px" }}>🔍</div>
+                <div className="search-empty-icon" style={{ fontSize: "40px", marginBottom: "10px", display: "flex", justifyContent: "center", color: "var(--accent-cyan)" }}>
+                  <Search size={36} />
+                </div>
                 <strong>اختر أو اسحب فيديو للبدء</strong>
                 <p>قم بسحب وإسقاط ملف الفيديو ثم انقر على "تحليل وفهرسة الفيديو"، وسيمكنك فوراً كتابة أي وصف نصي أو إرسال صورة للبحث عن اللحظة المطلوبة.</p>
               </div>
@@ -501,13 +471,15 @@ export function VideoSearchStudio() {
         {playingClipUrl && (
           <div className="studio-block" style={{ border: "1px solid rgba(99,102,241,0.5)", background: "rgba(15,23,42,0.95)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-              <h3 style={{ margin: 0, fontSize: "1rem" }}>🎥 {playingClipTitle}</h3>
+              <h3 style={{ margin: 0, fontSize: "1rem", display: "flex", alignItems: "center", gap: "8px" }}>
+                <Film size={18} /> {playingClipTitle}
+              </h3>
               <button
                 type="button"
                 onClick={() => setPlayingClipUrl(null)}
                 style={{ background: "transparent", border: "none", color: "#fff", cursor: "pointer", fontSize: "1.2rem" }}
               >
-                ✖
+                <X size={20} />
               </button>
             </div>
             <video

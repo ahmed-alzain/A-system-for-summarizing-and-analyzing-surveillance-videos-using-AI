@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  AlertTriangle,
   BarChart3,
   Bell,
   ClipboardList,
@@ -152,7 +153,7 @@ export function SiteHeader() {
                       {unreadAlerts.length > 0 && (
                         <div className="notif-crowd-section">
                           <div className="notif-crowd-section__header">
-                            <span className="notif-crowd-section__icon">⚠️</span>
+                            <AlertTriangle size={15} style={{ color: "#f59e0b", marginLeft: "6px" }} />
                             <span>تنبيهات الحشد</span>
                             <button
                               className="notif-crowd-section__clear"
@@ -164,7 +165,9 @@ export function SiteHeader() {
                           {unreadAlerts.map((alert) => (
                             <div key={alert.id} className="notif-crowd-item" onClick={(e) => e.stopPropagation()}>
                               <div className="notif-crowd-item__header">
-                                <span className="notif-crowd-item__badge">⚠️ تجاوز</span>
+                                <span className="notif-crowd-item__badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                                  <AlertTriangle size={12} /> تجاوز
+                                </span>
                                 <span className="notif-crowd-item__time">
                                   {alert.timestamp.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}
                                 </span>

@@ -194,7 +194,7 @@ export function AIStudioProvider({ children }: { children: React.ReactNode }) {
         stage: "اكتمل!",
         loading: false,
       }));
-      showToast("تم تلخيص الفيديو بنجاح! 🎉", "success");
+      showToast("تم تلخيص الفيديو بنجاح!", "success");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "حدث خطأ غير متوقع أثناء التلخيص";
       setSummarization((prev) => ({
@@ -262,7 +262,7 @@ export function AIStudioProvider({ children }: { children: React.ReactNode }) {
         stage: "اكتمل!",
         loading: false,
       }));
-      showToast("اكتمل تحليل الحشود بنجاح! 📊", "success");
+      showToast("اكتمل تحليل الحشود بنجاح!", "success");
     } catch (err) {
       clearInterval(timer);
       const msg = err instanceof Error ? err.message : "حدث خطأ غير متوقع أثناء تحليل الحشود";

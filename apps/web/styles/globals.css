@@ -1761,7 +1761,13 @@ select option {
   margin: 0;
 }
 
-@media (max-width: 868px) {
+@media (max-width: 1024px) {
+  .future-roadmap__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
   .future-roadmap__grid {
     grid-template-columns: 1fr;
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Cpu, Zap } from "lucide-react";
 import { useMemo, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 
 import { toAbsoluteMediaUrl } from "../api";
@@ -140,7 +141,7 @@ export function SummarizationStudio() {
                   onClick={() => updateSummarization({ useGpu: false })}
                   disabled={loading}
                 >
-                  <span>🖥️</span> CPU
+                  <Cpu size={16} style={{ display: "inline-block", verticalAlign: "middle", marginLeft: "4px" }} /> CPU
                 </button>
                 <button
                   type="button"
@@ -148,7 +149,7 @@ export function SummarizationStudio() {
                   onClick={() => updateSummarization({ useGpu: true })}
                   disabled={loading}
                 >
-                  <span>⚡</span> GPU (CUDA)
+                  <Zap size={16} style={{ display: "inline-block", verticalAlign: "middle", marginLeft: "4px" }} /> GPU (CUDA)
                 </button>
               </div>
             </div>

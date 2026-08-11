@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useEffect, useState } from "react";
 import Link from "next/link";
+import { AlertTriangle, Zap, Sparkles, Brain, Video, Bell, Search, Clock, BarChart3 } from "lucide-react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { ScrollReveal } from "@/components/ScrollReveal";
@@ -213,8 +214,8 @@ export default function HomePage() {
           <div className="overview-grid">
             <article className="overview-panel glass-card tilt-card">
               <div>
-                <h3>
-                  <span className="overview-icon">⚠️</span> المشكلة
+                <h3 className="overview-panel__title">
+                  <AlertTriangle className="overview-icon" size={22} /> المشكلة
                 </h3>
                 <p>
                   ساعات طويلة من تسجيلات المراقبة يواجهها المشرفون يومياً دون الوقت الكافي لمراجعتها بالكامل، مما يؤدي لضياع الأحداث الهامة وسط ساعات من اللقطات الخالية من الحركة.
@@ -229,8 +230,8 @@ export default function HomePage() {
 
             <article className="overview-panel glass-card tilt-card">
               <div>
-                <h3>
-                  <span className="overview-icon">⚡</span> الحل الذكي
+                <h3 className="overview-panel__title">
+                  <Zap className="overview-icon" size={22} /> الحل الذكي
                 </h3>
                 <p>
                   منصة متطورة تعتمد الرؤية الحاسوبية والتعلم العميق لتحليل الفيديو آنياً، استخراج اللحظات النشطة، عد الحشود، والبحث المباشر بالوصف النصي والصوري.
@@ -245,8 +246,8 @@ export default function HomePage() {
 
             <article className="overview-panel glass-card tilt-card">
               <div>
-                <h3>
-                  <span className="overview-icon">✨</span> مميزات النظام
+                <h3 className="overview-panel__title">
+                  <Sparkles className="overview-icon" size={22} /> مميزات النظام
                 </h3>
                 <p>
                   تقنيات موحدة تعمل محلياً بالكامل لتقديم أعلى مستويات الكفاءة والخصوصية والأداء.
@@ -295,32 +296,68 @@ export default function HomePage() {
               <span className="section-kicker">خارطة الطريق والتطلعات المستقبلية</span>
               <h2>الجيل القادم من أنظمة المراقبة والتحليل الذكي</h2>
               <p>
-                نستهدف توسيع قدرات المنصة من التحليل الفردي للمقاطع إلى حل مدمج وشامل لشبكات كاميرات المراقبة المباشرة.
+                نستهدف توسيع قدرات المنصة وتطوير النظام مستقبلاً ليشمل أدوات تحليلية متقدمة وتكاملاً شاملاً لشبكات الكاميرات المباشرة.
               </p>
             </div>
 
             <div className="future-roadmap__grid">
               <div className="future-card">
-                <div className="future-card__icon">📡</div>
-                <h3>معالجة بث الكاميرات المباشر (RTSP)</h3>
+                <div className="future-card__icon">
+                  <Brain size={32} />
+                </div>
+                <h3>تحليل السلوك غير الطبيعي</h3>
                 <p>
-                  ربط شبكات الكاميرات الحية مباشرة عبر بروتوكولات RTSP/WebRTC وتحليل الإطارات آنياً دون الحاجة لرفع المقاطع المسجلة مسبقاً.
+                  كشف وتحديد الأنشطة والسلوكيات الشاذة تلقائياً في مشاهد الفيديو، ومراقبة الحركة غير المعتادة أو التجمعات المشبوهة بدقة.
                 </p>
               </div>
 
               <div className="future-card">
-                <div className="future-card__icon">🚨</div>
-                <h3>الإنذار الآلي للحالات الطارئة</h3>
+                <div className="future-card__icon">
+                  <Video size={32} />
+                </div>
+                <h3>دعم عدة كاميرات بالواجهة</h3>
                 <p>
-                  توليد تنبيهات وإشعارات فورية عند كشف التجمعات غير المعتادة، اقتحام المناطق المحظورة، أو اكتشاف سلوكيات مشبوهة.
+                  إدارة وعرض بث متزامن لشبكات كاميرات متعددة في واجهة موحدة مع التنقل الذكي والربط بين مختلف المواقع.
                 </p>
               </div>
 
               <div className="future-card">
-                <div className="future-card__icon">🌐</div>
-                <h3>التتبع عبر الكاميرات المتقاطعة</h3>
+                <div className="future-card__icon">
+                  <Bell size={32} />
+                </div>
+                <h3>التنبيهات الآلية</h3>
                 <p>
-                  متابعة مسار الأشخاص والآليات (Cross-Camera Re-ID) بين عدة كاميرات مراقبة مختلفة في نفس المنشأة بفضل المتجهات الدلالية.
+                  توليد وإرسال إشعارات فورية آلياً عند اكتشاف حالات طارئة، اقتحام المناطق المحظورة، أو رصد أنماط حركة مشبوهة.
+                </p>
+              </div>
+
+              <div className="future-card">
+                <div className="future-card__icon">
+                  <Search size={32} />
+                </div>
+                <h3>الاستعلامات المركبة</h3>
+                <p>
+                  تنفيذ بحث متقدم يدمج عدة معايير وشروط دلالية (مثل نوع الكائن، اللون، الحركة، والموقع) للوصول الدقيق للقطات.
+                </p>
+              </div>
+
+              <div className="future-card">
+                <div className="future-card__icon">
+                  <Clock size={32} />
+                </div>
+                <h3>الفلاتر الزمنية</h3>
+                <p>
+                  تصفية وتحليل مقاطع الفيديو بناءً على نطاقات زمنية مرنة وساعات الذروة والأحداث المتعاقبة لتسريع التحقيق.
+                </p>
+              </div>
+
+              <div className="future-card">
+                <div className="future-card__icon">
+                  <BarChart3 size={32} />
+                </div>
+                <h3>لوحات التحليل التفاعلية</h3>
+                <p>
+                  عرض بيانات ومؤشرات الأداء عبر لوحات القيادة ورسوم بيانية تفاعلية حية تستعرض أنماط الحركة وتكرار الأحداث بوضوح.
                 </p>
               </div>
             </div>
