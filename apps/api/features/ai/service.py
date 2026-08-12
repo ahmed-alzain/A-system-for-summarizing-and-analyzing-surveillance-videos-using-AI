@@ -542,8 +542,8 @@ def get_crowd_count_result(video_name: str) -> dict:
 def save_uploaded_video(filename: str, file_object) -> Path:
     original_name = Path(filename).stem
     suffix = Path(filename).suffix.lower() or ".mp4"
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-    safe_name = f"{_slugify(original_name)}-{timestamp}{suffix}"
+    safe_stem = _slugify(original_name) or "uploaded-video"
+    safe_name = f"{safe_stem}{suffix}"
     destination = UPLOADS_DIR / safe_name
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 

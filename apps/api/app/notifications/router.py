@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
-from sqlalchemy.orm import Session as DBSession
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from apps.api.app.auth.database import get_db
+from apps.api.app.auth.database import SessionLocal
 from apps.api.app.auth.models import User
 from apps.api.app.auth.utils import verify_token
 from apps.api.app.notifications.manager import NotificationManager, get_manager
@@ -15,7 +14,6 @@ router = APIRouter(prefix="/ws", tags=["الإشعارات"])
 async def websocket_notifications(
     ws: WebSocket,
     token: str = "",
-    db: DBSession = Depends(get_db),
 ):
     """WebSocket endpoint for real-time notifications.
 
@@ -25,6 +23,8 @@ async def websocket_notifications(
     The server sends JSON messages like:
         {"event": "user_registered", "data": {...}, "timestamp": "..."}
     """
+    await ws.accept()
+
     if not token:
         await ws.close(code=4001, reason="Token is required")
         return
@@ -39,19 +39,25 @@ async def websocket_notifications(
         await ws.close(code=4001, reason="Invalid token payload")
         return
 
-    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
-    if user is None:
-        await ws.close(code=4001, reason="User not found or inactive")
-        return
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+        if user is None:
+            await ws.close(code=4001, reason="User not found or inactive")
+            return
+        u_id = user.id
+        u_role = user.role
+    finally:
+        db.close()
 
     manager: NotificationManager = get_manager()
-    await manager.connect(ws, user_id=user.id, role=user.role)
+    await manager.connect(ws, user_id=u_id, role=u_role)
 
     try:
         # Send initial connection confirmation
         await ws.send_json({
             "event": "connected",
-            "data": {"user_id": user.id, "role": user.role},
+            "data": {"user_id": u_id, "role": u_role},
         })
 
         # Keep connection alive — handle incoming (user pings)
@@ -62,4 +68,5 @@ async def websocket_notifications(
     except WebSocketDisconnect:
         pass
     finally:
-        manager.disconnect(ws, user_id=user.id, role=user.role)
+        manager.disconnect(ws, user_id=u_id, role=u_role)
+

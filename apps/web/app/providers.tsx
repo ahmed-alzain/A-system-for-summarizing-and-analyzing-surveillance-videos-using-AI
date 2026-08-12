@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/lib/ThemeProvider";
 import { AuthProvider } from "@/lib/AuthContext";
 import { ModelProvider } from "@/lib/ModelContext";
 import { CrowdAlertProvider } from "@/lib/CrowdAlertContext";
+import { AIStudioProvider } from "@/lib/AIStudioContext";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -12,10 +13,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <AuthProvider>
         <ModelProvider>
           <CrowdAlertProvider>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              <AIStudioProvider>{children}</AIStudioProvider>
+            </ToastProvider>
           </CrowdAlertProvider>
         </ModelProvider>
       </AuthProvider>
     </ThemeProvider>
   );
 }
+

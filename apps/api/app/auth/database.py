@@ -30,11 +30,16 @@ _pool_kwargs: dict = {}
 
 if DATABASE_URL.startswith("sqlite"):
     _connect_args["check_same_thread"] = False
+    _pool_kwargs.update(
+        pool_size=20,
+        max_overflow=30,
+        pool_timeout=30,
+    )
 else:
     # PostgreSQL / other databases — tune the connection pool
     _pool_kwargs.update(
-        pool_size=10,           # persistent connections
-        max_overflow=20,        # extra connections under burst
+        pool_size=20,           # persistent connections
+        max_overflow=30,        # extra connections under burst
         pool_timeout=30,        # seconds to wait for a free connection
         pool_recycle=1800,      # recycle connections after 30 min
     )
