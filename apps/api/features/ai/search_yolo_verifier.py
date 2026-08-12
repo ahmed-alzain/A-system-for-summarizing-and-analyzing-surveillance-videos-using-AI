@@ -58,7 +58,7 @@ class SearchYoloVerifier:
         track_buffer: int = 30,
         match_threshold: float = 0.8,
         min_box_area: float = 10.0,
-        target_gpu_name: str = "NVIDIA GeForce RTX 2050",
+        target_gpu_name: str = "",
         use_mixed_precision: bool = True,
         frame_stride: int = 5,
         max_frames: int = 24,

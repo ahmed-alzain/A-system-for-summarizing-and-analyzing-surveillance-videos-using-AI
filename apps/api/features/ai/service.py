@@ -420,7 +420,7 @@ DEFAULT_CROWD_CONFIG = {
     "match_threshold": 0.8,
     "min_box_area": 10.0,
     "device": "cuda:0",
-    "target_gpu_name": "NVIDIA GeForce RTX 2050",
+    "target_gpu_name": "",
     "cuda_memory_fraction": 0.85,
     "use_mixed_precision": True,
 }

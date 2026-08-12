@@ -44,7 +44,7 @@ def count_crowd_in_video(
     match_threshold: float = 0.8,
     min_box_area: float = 10,
     device: str = "cuda:0",
-    target_gpu_name: str = "NVIDIA GeForce RTX 2050",
+    target_gpu_name: str = "",
     cuda_memory_fraction: float | None = None,
     use_mixed_precision: bool = True,
     frame_stride: int = 1,

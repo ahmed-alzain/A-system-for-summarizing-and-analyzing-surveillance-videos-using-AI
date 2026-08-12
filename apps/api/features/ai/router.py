@@ -269,7 +269,7 @@ def get_crowd_result(video_name: str) -> CrowdCountResultResponse:
 def crowd_count_live(
     source: str = "0",
     device: str = "cuda:0",
-    target_gpu_name: str = "NVIDIA GeForce RTX 2050",
+    target_gpu_name: str = "",
     cuda_memory_fraction: float = 0.85,
     use_mixed_precision: bool = True,
 ) -> StreamingResponse:

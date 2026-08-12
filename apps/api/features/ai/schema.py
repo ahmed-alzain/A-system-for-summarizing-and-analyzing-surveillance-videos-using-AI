@@ -78,7 +78,7 @@ class CrowdCountConfig(BaseModel):
     match_threshold: float = Field(default=0.8, gt=0, le=1)
     min_box_area: float = Field(default=10.0, ge=0)
     device: str = Field(default="cuda:0")
-    target_gpu_name: str = Field(default="NVIDIA GeForce RTX 2050")
+    target_gpu_name: str = Field(default="")
     cuda_memory_fraction: float = Field(default=0.85, gt=0, le=1)
     use_mixed_precision: bool = Field(default=True)
 

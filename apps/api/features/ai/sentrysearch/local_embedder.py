@@ -4,7 +4,7 @@ Uses the local VLM neural model for feature extraction and search embedding.
 """
 
 import os
-os.environ["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 import platform
 import sys
 import time
@@ -92,6 +92,44 @@ def _validate_local_torch_stack() -> None:
 
 def _is_bnb_set_submodule_error(exc: BaseException) -> bool:
     return "set_submodule" in str(exc)
+
+
+def _is_cuda_oom(exc: BaseException) -> bool:
+    msg = str(exc).lower()
+    return "cuda out of memory" in msg or (
+        "out of memory" in msg and "cuda" in msg
+    )
+
+
+def _cuda_free_memory_gb(torch) -> float | None:
+    try:
+        free_bytes, _total_bytes = torch.cuda.mem_get_info(0)
+        return free_bytes / (1024 ** 3)
+    except Exception:
+        try:
+            props = torch.cuda.get_device_properties(0)
+            total_mem = getattr(props, "total_memory", None) or getattr(
+                props, "total_mem", 0
+            )
+            return total_mem / (1024 ** 3)
+        except Exception:
+            return None
+
+
+def _should_quantize_cuda(torch, model_name: str, quantize: bool | None) -> bool | None:
+    if quantize is not None:
+        return quantize
+
+    free_gb = _cuda_free_memory_gb(torch)
+    if free_gb is None:
+        props = torch.cuda.get_device_properties(0)
+        total_mem = getattr(props, "total_memory", None) or getattr(
+            props, "total_mem", 0
+        )
+        free_gb = total_mem / (1024 ** 3)
+
+    needs_gb = 18 if "8B" in model_name else 6
+    return free_gb < needs_gb
 
 
 def _sample_video_fast(
@@ -354,15 +392,8 @@ class LocalEmbedder(BaseEmbedder):
         # 4-bit quantization: explicit flag or auto-detect
         quantization_config = None
         want_quantize = self._quantize
-        if want_quantize is None and device == "cuda":
-            # Auto: only quantize when VRAM is tight for the chosen model
-            props = torch.cuda.get_device_properties(0)
-            # Attribute renamed total_mem → total_memory in recent PyTorch
-            total_mem = getattr(props, "total_memory", None) or getattr(props, "total_mem", 0)
-            vram_gb = total_mem / (1024 ** 3)
-            # 8B needs ~16 GB in bf16, 2B needs ~4 GB — add headroom
-            needs_gb = 18 if "8B" in self._model_name else 6
-            want_quantize = vram_gb < needs_gb
+        if device == "cuda":
+            want_quantize = _should_quantize_cuda(torch, self._model_name, want_quantize)
         if want_quantize and device == "cuda":
             try:
                 import bitsandbytes  # noqa: F401
@@ -395,7 +426,6 @@ class LocalEmbedder(BaseEmbedder):
 
         class _Qwen3VLForEmbedding(_PreTrained):
             """Qwen3-VL wrapper that exposes last_hidden_state for pooling."""
-            config: _Config
 
             def __init__(self, config):
                 super().__init__(config)
@@ -466,20 +496,49 @@ class LocalEmbedder(BaseEmbedder):
                     **load_kwargs,
                 )
             except Exception as e:
-                if active_quantization is None or not _is_bnb_set_submodule_error(e):
+                if active_quantization is not None and _is_bnb_set_submodule_error(e):
+                    print(
+                        "Warning: 4-bit quantization is not compatible with the "
+                        "current torch/transformers stack on this machine. "
+                        "Retrying local model load without quantization.",
+                        file=sys.stderr,
+                    )
+                    active_quantization = None
+                    load_kwargs.pop("quantization_config", None)
+                    load_kwargs["torch_dtype"] = dtype
+                    try:
+                        model = _Qwen3VLForEmbedding.from_pretrained(
+                            self._model_name, **load_kwargs,
+                        )
+                    except Exception as retry_exc:
+                        if not _is_cuda_oom(retry_exc):
+                            raise
+                        print(
+                            "Warning: CUDA ran out of memory while loading the "
+                            "local embedder. Falling back to CPU.",
+                            file=sys.stderr,
+                        )
+                        active_quantization = None
+                        load_kwargs["torch_dtype"] = torch.float32
+                        model = _Qwen3VLForEmbedding.from_pretrained(
+                            self._model_name, **load_kwargs,
+                        )
+                        device = "cpu"
+                elif device == "cuda" and _is_cuda_oom(e):
+                    print(
+                        "Warning: CUDA ran out of memory while loading the "
+                        "local embedder. Falling back to CPU.",
+                        file=sys.stderr,
+                    )
+                    active_quantization = None
+                    load_kwargs.pop("quantization_config", None)
+                    load_kwargs["torch_dtype"] = torch.float32
+                    model = _Qwen3VLForEmbedding.from_pretrained(
+                        self._model_name, **load_kwargs,
+                    )
+                    device = "cpu"
+                else:
                     raise
-                print(
-                    "Warning: 4-bit quantization is not compatible with the "
-                    "current torch/transformers stack on this machine. "
-                    "Retrying local model load without quantization.",
-                    file=sys.stderr,
-                )
-                active_quantization = None
-                load_kwargs.pop("quantization_config", None)
-                load_kwargs["torch_dtype"] = dtype
-                model = _Qwen3VLForEmbedding.from_pretrained(
-                    self._model_name, **load_kwargs,
-                )
 
             self._model = model
             if active_quantization is None:
