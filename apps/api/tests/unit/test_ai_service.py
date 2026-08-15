@@ -185,3 +185,37 @@ def test_get_crowd_count_result_with_stats(tmp_result_dir, sample_crowd_stats, m
     assert result["max_count"] == 12
     assert result["avg_count"] == 5.3
     assert len(result["crowd_records"]) == 3
+
+
+def test_summarize_video_cleans_old_events(tmp_path, monkeypatch):
+    import apps.api.features.ai.service as svc
+    results_dir = tmp_path / "results"
+    monkeypatch.setattr(svc, "RESULTS_DIR", results_dir)
+
+    # Setup pre-existing events dir with stale clip and events.jsonl
+    video_dir = results_dir / "my-video"
+    events_dir = video_dir / "events"
+    events_dir.mkdir(parents=True)
+    stale_clip = events_dir / "event_old.mp4"
+    stale_clip.write_bytes(b"stale")
+    stale_jsonl = video_dir / "events.jsonl"
+    stale_jsonl.write_text("stale line\n", encoding="utf-8")
+
+    # Mock cv2.VideoCapture to simulate video opening and reading 0 frames
+    with patch("apps.api.features.ai.service.cv2.VideoCapture") as mock_cap:
+        cap_inst = MagicMock()
+        cap_inst.isOpened.return_value = True
+        cap_inst.get.return_value = 30.0
+        cap_inst.read.return_value = (False, None)
+        mock_cap.return_value = cap_inst
+
+        video_file = tmp_path / "my-video.mp4"
+        video_file.write_bytes(b"dummy")
+
+        result = svc.summarize_video(video_path=video_file)
+
+        # Assert stale clip and stale jsonl were removed
+        assert not stale_clip.exists()
+        assert (video_dir / "events").exists()
+        assert not stale_jsonl.exists()
+

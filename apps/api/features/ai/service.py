@@ -88,7 +88,23 @@ def summarize_video(
 
         output_dir.mkdir(parents=True, exist_ok=True)
         events_dir = output_dir / "events"
+
+        # Clean up previous event clips and metadata from past runs to prevent clip accumulation
+        if events_dir.exists():
+            import shutil
+            try:
+                shutil.rmtree(events_dir)
+            except Exception:
+                LOGGER.warning("Could not completely clear events directory: %s", events_dir)
         events_dir.mkdir(parents=True, exist_ok=True)
+
+        for old_filename in ("events.jsonl", "timeline.json", "evaluation.json", "summary.mp4"):
+            old_path = output_dir / old_filename
+            if old_path.exists():
+                try:
+                    old_path.unlink(missing_ok=True)
+                except Exception:
+                    LOGGER.warning("Could not delete old file %s", old_path)
 
         cfg = config or {}
         weights_raw = cfg.get("weights", {})
